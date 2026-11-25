@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.rsu_tracker.const import CONF_GRANTS, DOMAIN
 
-from .conftest import ENTRY_DATA, PRICE_ENTITY
+from .conftest import ENTRY_DATA, PRICE_ENTITY, USD
 
 UNVESTED_VALUE = "sensor.rsu_tracker_unvested_value"
 NEXT_VALUE = "sensor.rsu_tracker_next_vesting_value"
@@ -43,7 +43,7 @@ async def setup_reference(
     """Set up the entry on the reference date at a price of 80.00."""
     await hass.config.async_set_time_zone("Europe/Paris")
     freezer.move_to(_local(2026, 11, 24, 12, 0, 0))
-    hass.states.async_set(PRICE_ENTITY, "80.00")
+    hass.states.async_set(PRICE_ENTITY, "80.00", USD)
     await _setup(hass, mock_entry)
     return mock_entry
 
@@ -125,7 +125,7 @@ async def test_price_change_updates_values(
     """A new price is applied immediately."""
     hass.states.async_set(PRICE_ENTITY, "unavailable")
     await hass.async_block_till_done()
-    hass.states.async_set(PRICE_ENTITY, "100.5")
+    hass.states.async_set(PRICE_ENTITY, "100.5", USD)
     await hass.async_block_till_done()
     assert hass.states.get(UNVESTED_VALUE).state == "93365"  # 929 * 100.5 = 93364.5
     assert hass.states.get(NEXT_VALUE).state == "10854"
@@ -173,6 +173,7 @@ async def test_no_active_grant(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
+        minor_version=2,
         data=dict(ENTRY_DATA),
         options={CONF_GRANTS: []},
     )
@@ -191,3 +192,73 @@ async def test_unload(hass: HomeAssistant, setup_reference: MockConfigEntry) -> 
     hass.states.async_set(PRICE_ENTITY, "90")
     await hass.async_block_till_done()
     assert hass.states.get(UNVESTED_VALUE).state == STATE_UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    ("state_unit", "registry_unit", "ha_currency", "expected"),
+    [
+        ("USD", None, "EUR", "USD"),
+        ("usd", None, "EUR", "USD"),
+        (None, "CHF", "EUR", "CHF"),
+        ("$", None, "EUR", "EUR"),
+        (None, None, "GBP", "GBP"),
+    ],
+    ids=["state", "lowercase", "registry", "non-iso-unit", "ha-config"],
+)
+async def test_currency_detection(
+    hass: HomeAssistant,
+    mock_entry: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+    state_unit,
+    registry_unit,
+    ha_currency,
+    expected,
+) -> None:
+    """The currency comes from the price sensor, then from Home Assistant."""
+    await hass.config.async_update(currency=ha_currency)
+    if registry_unit:
+        entity_registry.async_get_or_create(
+            "sensor",
+            "test",
+            "price",
+            suggested_object_id="fictional_share_price",
+            unit_of_measurement=registry_unit,
+        )
+    attrs = {"unit_of_measurement": state_unit} if state_unit else {}
+    hass.states.async_set(PRICE_ENTITY, "80", attrs)
+    await _setup(hass, mock_entry)
+    for entity_id in (UNVESTED_VALUE, NEXT_VALUE):
+        assert hass.states.get(entity_id).attributes["unit_of_measurement"] == expected
+
+
+async def test_forced_currency(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A currency forced in the settings wins over the sensor unit."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RSU Tracker",
+        minor_version=2,
+        data=dict(ENTRY_DATA),
+        options={CONF_GRANTS: [], "settings": {**ENTRY_DATA, "currency": "JPY"}},
+    )
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    await _setup(hass, entry)
+    assert hass.states.get(UNVESTED_VALUE).attributes["unit_of_measurement"] == "JPY"
+
+
+async def test_migrate_drops_setup_currency(hass: HomeAssistant) -> None:
+    """Entries created when the currency was asked at setup are migrated."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RSU Tracker",
+        version=1,
+        minor_version=1,
+        data={**ENTRY_DATA, "currency": "USD"},
+        options={CONF_GRANTS: []},
+    )
+    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CAD"})
+    await _setup(hass, entry)
+    assert entry.minor_version == 2
+    assert "currency" not in entry.data
+    assert hass.states.get(UNVESTED_VALUE).attributes["unit_of_measurement"] == "CAD"

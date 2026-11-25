@@ -3,16 +3,14 @@
     "step": {
       "user": {
         "title": "RSU Tracker",
-        "description": "Choose the sensor that provides the share price.",
+        "description": "Choose the sensor that provides the share price. The currency is taken from this sensor.",
         "data": {
           "name": "Name",
           "price_entity": "Share price sensor",
-          "currency": "Currency",
           "precision": "Value decimals"
         },
         "data_description": {
           "price_entity": "A sensor whose state is the current share price, for example a Yahoo Finance sensor.",
-          "currency": "ISO 4217 code of the price currency, for example USD.",
           "precision": "Number of decimals of the value sensors (0 rounds to the unit)."
         }
       },
@@ -34,9 +32,6 @@
           "first_month": "Fixed calendar only. With 3 months and March, vesting happens in March, June, September and December."
         }
       }
-    },
-    "error": {
-      "invalid_currency": "Invalid ISO 4217 currency code."
     }
   },
   "options": {
@@ -86,13 +81,16 @@
         "title": "Settings",
         "data": {
           "price_entity": "Share price sensor",
-          "currency": "Currency",
+          "currency": "Currency (optional)",
           "precision": "Value decimals",
           "periods": "Number of vesting periods",
           "interval_months": "Months between two vestings",
           "schedule": "Vesting dates",
           "vesting_day": "Vesting day of the month",
           "first_month": "First vesting month of the year"
+        },
+        "data_description": {
+          "currency": "Leave empty to use the unit of the price sensor, or else the Home Assistant currency. Otherwise an ISO 4217 code, for example USD."
         }
       }
     },
@@ -120,18 +118,32 @@
       "unvested_value": {
         "name": "Unvested value",
         "state_attributes": {
-          "price": { "name": "Price" },
-          "price_entity": { "name": "Price sensor" },
-          "rsu": { "name": "RSUs" }
+          "price": {
+            "name": "Price"
+          },
+          "price_entity": {
+            "name": "Price sensor"
+          },
+          "rsu": {
+            "name": "RSUs"
+          }
         }
       },
       "next_vesting_value": {
         "name": "Next vesting value",
         "state_attributes": {
-          "price": { "name": "Price" },
-          "price_entity": { "name": "Price sensor" },
-          "rsu": { "name": "RSUs" },
-          "next_vesting_date": { "name": "Next vesting date" }
+          "price": {
+            "name": "Price"
+          },
+          "price_entity": {
+            "name": "Price sensor"
+          },
+          "rsu": {
+            "name": "RSUs"
+          },
+          "next_vesting_date": {
+            "name": "Next vesting date"
+          }
         }
       },
       "unvested_units": {

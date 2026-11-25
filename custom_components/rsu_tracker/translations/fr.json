@@ -3,16 +3,14 @@
     "step": {
       "user": {
         "title": "RSU Tracker",
-        "description": "Choisissez le capteur qui fournit le cours de l'action.",
+        "description": "Choisissez le capteur qui fournit le cours de l'action. La devise est reprise de ce capteur.",
         "data": {
           "name": "Nom",
           "price_entity": "Capteur du cours de l'action",
-          "currency": "Devise",
           "precision": "Décimales des valeurs"
         },
         "data_description": {
           "price_entity": "Un capteur dont l'état est le cours actuel de l'action, par exemple un capteur Yahoo Finance.",
-          "currency": "Code ISO 4217 de la devise du cours, par exemple USD.",
           "precision": "Nombre de décimales des capteurs de valeur (0 arrondit à l'unité)."
         }
       },
@@ -34,9 +32,6 @@
           "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
         }
       }
-    },
-    "error": {
-      "invalid_currency": "Code de devise ISO 4217 invalide."
     }
   },
   "options": {
@@ -86,13 +81,16 @@
         "title": "Paramètres",
         "data": {
           "price_entity": "Capteur du cours de l'action",
-          "currency": "Devise",
+          "currency": "Devise (facultatif)",
           "precision": "Décimales des valeurs",
           "periods": "Nombre de périodes d'acquisition",
           "interval_months": "Mois entre deux acquisitions",
           "schedule": "Dates d'acquisition",
           "vesting_day": "Jour d'acquisition dans le mois",
           "first_month": "Premier mois d'acquisition de l'année"
+        },
+        "data_description": {
+          "currency": "Laissez vide pour utiliser l'unité du capteur de cours, ou à défaut la devise de Home Assistant. Sinon, un code ISO 4217, par exemple USD."
         }
       }
     },
@@ -120,18 +118,32 @@
       "unvested_value": {
         "name": "Valeur non acquise",
         "state_attributes": {
-          "price": { "name": "Cours" },
-          "price_entity": { "name": "Capteur du cours" },
-          "rsu": { "name": "RSU" }
+          "price": {
+            "name": "Cours"
+          },
+          "price_entity": {
+            "name": "Capteur du cours"
+          },
+          "rsu": {
+            "name": "RSU"
+          }
         }
       },
       "next_vesting_value": {
         "name": "Valeur de la prochaine acquisition",
         "state_attributes": {
-          "price": { "name": "Cours" },
-          "price_entity": { "name": "Capteur du cours" },
-          "rsu": { "name": "RSU" },
-          "next_vesting_date": { "name": "Date de la prochaine acquisition" }
+          "price": {
+            "name": "Cours"
+          },
+          "price_entity": {
+            "name": "Capteur du cours"
+          },
+          "rsu": {
+            "name": "RSU"
+          },
+          "next_vesting_date": {
+            "name": "Date de la prochaine acquisition"
+          }
         }
       },
       "unvested_units": {

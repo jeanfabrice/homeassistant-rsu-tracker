@@ -76,14 +76,14 @@ value = number_of_RSUs * price
 - The price is read from **an existing sensor** chosen by the user during setup (an entity in the `sensor` domain, for example `sensor.yahoofinance_msft`).
 - If the price is `unknown`, `unavailable`, non-numeric or ≤ 0, the value sensors become `unavailable`. Never display 0.
 - Value rounding: to the unit by default; add an option if useful.
-- Currency: USD by default, configurable.
+- Currency: **not asked at setup**, it is detected. In order: a currency forced in the options settings (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). The currency is only the unit of the value sensors; it never changes the calculation.
 
 ## Integration requirements
 
 ### Setup (config flow)
 
 1. Choice of the **price sensor** (entity selector, `sensor` domain).
-2. Instance name, currency (default `USD`).
+2. Instance name (no currency: see "Values").
 3. Plan parameters: `periods` (default: 16), `interval_months` (default: 3).
 4. Day of month and first month of the year to start with the interval (default: March 8th)
 

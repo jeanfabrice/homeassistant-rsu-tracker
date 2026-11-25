@@ -8,7 +8,6 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.rsu_tracker.const import (
-    CONF_CURRENCY,
     CONF_FIRST_MONTH,
     CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
@@ -21,6 +20,7 @@ from custom_components.rsu_tracker.const import (
 )
 
 PRICE_ENTITY = "sensor.fictional_share_price"
+USD = {"unit_of_measurement": "USD"}
 
 FICTIONAL_GRANTS = [
     {"date": "2022-12-08", "total": 400},
@@ -32,7 +32,6 @@ FICTIONAL_GRANTS = [
 
 ENTRY_DATA = {
     CONF_PRICE_ENTITY: PRICE_ENTITY,
-    CONF_CURRENCY: "USD",
     CONF_PRECISION: 0,
     CONF_PERIODS: 16,
     CONF_INTERVAL_MONTHS: 3,
@@ -56,6 +55,7 @@ def mock_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
+        minor_version=2,
         data=dict(ENTRY_DATA),
         options={CONF_GRANTS: [dict(g) for g in FICTIONAL_GRANTS]},
     )

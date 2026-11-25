@@ -31,9 +31,9 @@ Home Assistant configuration and restart.
 ### Setup
 
 1. **Share price sensor**: an existing `sensor` entity whose state is the share
-   price (for example a Yahoo Finance sensor), the instance name, the currency
-   (ISO 4217, `USD` by default) and the number of decimals of the values
-   (0 by default: rounded to the unit).
+   price (for example a Yahoo Finance sensor), the instance name and the
+   number of decimals of the values (0 by default: rounded to the unit).
+   The currency is not asked: see [Currency](#currency).
 2. **Vesting plan**:
 
    | Setting | Default | Meaning |
@@ -61,11 +61,25 @@ Home Assistant configuration and restart.
 - **Edit a grant**;
 - **Remove grants** (several at once);
 - **List grants**, with their vested periods and unvested RSUs today;
-- **Settings**: price sensor, currency, decimals and plan parameters.
+- **Settings**: price sensor, decimals, optional currency and plan parameters.
 
 Totals must be strictly positive integers, and two grants cannot have the same
 date and total. Grants are stored in the options of the config entry, on your
 Home Assistant instance only.
+
+### Currency
+
+The currency is the unit of the value sensors; it does not change the
+calculation. It is detected, in this order:
+
+1. the currency forced in **Configure → Settings** (optional; leave it empty
+   for automatic detection);
+2. the unit of the price sensor (`unit_of_measurement`, for example `USD` on a
+   Yahoo Finance sensor);
+3. the currency of Home Assistant (**Settings → System → General**);
+4. `USD`.
+
+Only ISO 4217 codes are used: a unit such as `$` is skipped.
 
 ### Entities
 

@@ -13,7 +13,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
-from homeassistant.helpers import config_validation as cv, selector
+from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
@@ -34,7 +34,13 @@ from .const import (
     DEFAULTS,
     DOMAIN,
 )
-from .coordinator import dump_grants, get_plan, get_settings, load_grants
+from .coordinator import (
+    dump_grants,
+    get_plan,
+    get_settings,
+    load_grants,
+    valid_currency,
+)
 from .grants import (
     GrantError,
     add_grant,
@@ -62,7 +68,6 @@ def _price_schema() -> dict[vol.Marker, Any]:
         vol.Required(CONF_PRICE_ENTITY): selector.EntitySelector(
             selector.EntitySelectorConfig(domain="sensor")
         ),
-        vol.Required(CONF_CURRENCY): selector.TextSelector(),
         vol.Required(CONF_PRECISION): _number(0, 4),
     }
 
@@ -97,10 +102,10 @@ def _normalize(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str,
         if key in data:
             data[key] = int(data[key])
     if CONF_CURRENCY in data:
-        currency = str(data[CONF_CURRENCY]).strip().upper()
-        try:
-            data[CONF_CURRENCY] = cv.currency(currency)
-        except vol.Invalid:
+        # Empty means "detect automatically" (see coordinator.resolve_currency).
+        raw = str(data[CONF_CURRENCY] or "").strip()
+        data[CONF_CURRENCY] = valid_currency(raw) if raw else None
+        if raw and data[CONF_CURRENCY] is None:
             errors[CONF_CURRENCY] = "invalid_currency"
     return data, errors
 
@@ -143,6 +148,7 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the setup flow."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -157,7 +163,7 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Step 1: price sensor, name, currency."""
+        """Step 1: name, price sensor, value decimals."""
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = _normalize(user_input)
@@ -347,15 +353,28 @@ class RsuTrackerOptionsFlow(OptionsFlow):
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the price sensor, currency, precision and plan."""
+        """Change the price sensor, precision, forced currency and plan."""
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = _normalize(user_input)
             if not errors:
                 return self._save(**{CONF_SETTINGS: data})
 
-        schema = vol.Schema({**_price_schema(), **_plan_schema()})
-        suggested = {**get_settings(self.config_entry), **(user_input or {})}
+        schema = vol.Schema(
+            {
+                **_price_schema(),
+                vol.Optional(CONF_CURRENCY): selector.TextSelector(),
+                **_plan_schema(),
+            }
+        )
+        suggested = {
+            key: value
+            for key, value in {
+                **get_settings(self.config_entry),
+                **(user_input or {}),
+            }.items()
+            if value is not None
+        }
         return self.async_show_form(
             step_id="settings",
             data_schema=self.add_suggested_values_to_schema(schema, suggested),

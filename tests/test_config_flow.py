@@ -50,7 +50,6 @@ async def test_user_flow(hass: HomeAssistant) -> None:
         {
             "name": "My RSUs",
             "price_entity": PRICE_ENTITY,
-            "currency": "usd",
             "precision": 0.0,
         },
     )
@@ -73,24 +72,6 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["options"] == {CONF_GRANTS: []}
     await hass.async_block_till_done()
     assert len(hass.states.async_entity_ids("sensor")) == 5
-
-
-async def test_user_flow_invalid_currency(hass: HomeAssistant) -> None:
-    """An unknown currency code is rejected."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "name": "RSU Tracker",
-            "price_entity": PRICE_ENTITY,
-            "currency": "XYZ1",
-            "precision": 0,
-        },
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"currency": "invalid_currency"}
 
 
 # --------------------------------------------------------------------------
@@ -292,3 +273,52 @@ async def test_settings_invalid_currency(
         },
     )
     assert result["errors"] == {"currency": "invalid_currency"}
+
+
+async def test_settings_empty_currency_means_auto(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """Clearing the currency goes back to automatic detection."""
+    await _setup(hass, mock_entry)
+    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CHF"})
+    result = await _open_options(hass, mock_entry, "settings")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "price_entity": PRICE_ENTITY,
+            "currency": "  ",
+            "precision": 0,
+            "periods": 16,
+            "interval_months": 3,
+            "schedule": "calendar",
+            "vesting_day": 8,
+            "first_month": 3,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert mock_entry.options[CONF_SETTINGS]["currency"] is None
+    state = hass.states.get("sensor.rsu_tracker_unvested_value")
+    assert state.attributes["unit_of_measurement"] == "CHF"
+
+
+async def test_settings_without_currency_field(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """The currency field is optional."""
+    await _setup(hass, mock_entry)
+    result = await _open_options(hass, mock_entry, "settings")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "price_entity": PRICE_ENTITY,
+            "precision": 0,
+            "periods": 16,
+            "interval_months": 3,
+            "schedule": "calendar",
+            "vesting_day": 8,
+            "first_month": 3,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "currency" not in mock_entry.options[CONF_SETTINGS]

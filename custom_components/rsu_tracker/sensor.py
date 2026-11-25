@@ -18,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_CURRENCY, CONF_PRECISION, DEFAULT_NAME, DOMAIN, UNIT_RSU
+from .const import CONF_PRECISION, DEFAULT_NAME, DOMAIN, UNIT_RSU
 from .coordinator import RsuTrackerConfigEntry, RsuTrackerCoordinator, RsuTrackerData
 from .vesting import compute_value, to_number
 
@@ -120,8 +120,14 @@ class RsuSensor(CoordinatorEntity[RsuTrackerCoordinator], SensorEntity):
         )
         self._precision = int(coordinator.settings[CONF_PRECISION])
         if description.is_value:
-            self._attr_native_unit_of_measurement = coordinator.settings[CONF_CURRENCY]
             self._attr_suggested_display_precision = self._precision
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        """Value sensors use the detected (or forced) currency."""
+        if self.entity_description.is_value:
+            return self.coordinator.data.currency
+        return self.entity_description.native_unit_of_measurement
 
     @property
     def available(self) -> bool:

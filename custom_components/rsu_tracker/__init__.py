@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import CONF_CURRENCY, DOMAIN
 from .coordinator import RsuTrackerConfigEntry, RsuTrackerCoordinator
 from .services import async_setup_services
 
@@ -31,6 +31,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: RsuTrackerConfigEntry) -
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: RsuTrackerConfigEntry
+) -> bool:
+    """Migrate old entries.
+
+    1.1 -> 1.2: the currency is no longer asked at setup but detected from
+    the price sensor. Drop the currency stored at setup; a currency forced
+    later in the settings (options) is kept.
+    """
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        data = {k: v for k, v in entry.data.items() if k != CONF_CURRENCY}
+        hass.config_entries.async_update_entry(entry, data=data, minor_version=2)
     return True
 
 

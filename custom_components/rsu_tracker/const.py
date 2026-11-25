@@ -16,6 +16,7 @@ DOMAIN: Final = "rsu_tracker"
 DEFAULT_NAME: Final = "RSU Tracker"
 
 # Settings (config entry data, overridable from the options "settings" step).
+# CONF_CURRENCY is only set in the settings, to force a currency.
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_CURRENCY: Final = "currency"
 CONF_PRECISION: Final = "precision"
@@ -38,8 +39,9 @@ DEFAULT_CURRENCY: Final = "USD"
 DEFAULT_PRECISION: Final = 0
 DEFAULT_SCHEDULE: Final = SCHEDULE_CALENDAR
 
+# No default currency: it is detected (see coordinator.resolve_currency)
+# unless forced in the settings. DEFAULT_CURRENCY is the last fallback.
 DEFAULTS: Final[dict[str, object]] = {
-    CONF_CURRENCY: DEFAULT_CURRENCY,
     CONF_PRECISION: DEFAULT_PRECISION,
     CONF_PERIODS: DEFAULT_PERIODS,
     CONF_INTERVAL_MONTHS: DEFAULT_INTERVAL_MONTHS,

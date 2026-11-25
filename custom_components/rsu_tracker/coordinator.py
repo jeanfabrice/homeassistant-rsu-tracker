@@ -15,17 +15,27 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_change,
 )
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
+import voluptuous as vol
 
 from .const import (
     ATTR_DATE,
     ATTR_TOTAL,
+    CONF_CURRENCY,
     CONF_FIRST_MONTH,
     CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
@@ -34,6 +44,7 @@ from .const import (
     CONF_SCHEDULE,
     CONF_SETTINGS,
     CONF_VESTING_DAY,
+    DEFAULT_CURRENCY,
     DEFAULTS,
     DOMAIN,
     MIDNIGHT_HOUR,
@@ -54,6 +65,7 @@ class RsuTrackerData:
     today: date
     summary: Summary
     price: Decimal | None
+    currency: str
 
 
 # --------------------------------------------------------------------------
@@ -64,6 +76,16 @@ class RsuTrackerData:
 def get_settings(entry: ConfigEntry) -> dict[str, Any]:
     """Return the effective settings: defaults, setup data, then overrides."""
     return {**DEFAULTS, **entry.data, **entry.options.get(CONF_SETTINGS, {})}
+
+
+def valid_currency(value: object) -> str | None:
+    """Return ``value`` as an ISO 4217 code, or ``None`` if it is not one."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return cv.currency(value.strip().upper())
+    except vol.Invalid:
+        return None
 
 
 def get_plan(settings: Mapping[str, Any]) -> Plan:
@@ -125,7 +147,27 @@ class RsuTrackerCoordinator(DataUpdateCoordinator[RsuTrackerData]):
             today=today,
             summary=summarize(self.grants, today, self.plan),
             price=price,
+            currency=self.resolve_currency(state),
         )
+
+    def resolve_currency(self, state: State | None) -> str:
+        """Return the currency of the values.
+
+        In order: the currency forced in the settings, the unit of the price
+        sensor (its state, then its entity registry entry), the currency of
+        the Home Assistant configuration, then USD. Units that are not ISO
+        4217 codes (for example "$") are skipped.
+        """
+        candidates: list[object] = [self.settings.get(CONF_CURRENCY)]
+        if state is not None:
+            candidates.append(state.attributes.get(ATTR_UNIT_OF_MEASUREMENT))
+        if entry := er.async_get(self.hass).async_get(self.price_entity):
+            candidates.append(entry.unit_of_measurement)
+        candidates.append(self.hass.config.currency)
+        for candidate in candidates:
+            if currency := valid_currency(candidate):
+                return currency
+        return DEFAULT_CURRENCY
 
     async def _async_update_data(self) -> RsuTrackerData:
         """Return freshly computed data."""
