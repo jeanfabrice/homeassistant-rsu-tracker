@@ -1,0 +1,183 @@
+# RSU Tracker for Home Assistant
+
+A custom Home Assistant integration that tracks the value of your RSUs
+(restricted stock units):
+
+- the total value of your **unvested** RSUs;
+- the value of the RSUs that will vest at the **next vesting date**, at the
+  current share price.
+
+Everything is configured from the UI. Grants are added, edited and removed from
+the integration options; no YAML or template is needed.
+
+## Installation (HACS)
+
+1. In HACS, open the menu ⋮ → **Custom repositories**.
+2. Add this repository URL with the type **Integration**.
+3. Install **RSU Tracker**, then restart Home Assistant.
+4. Go to **Settings → Devices & services → Add integration** and pick
+   **RSU Tracker**.
+
+Requires Home Assistant 2025.2 or later. The integration icon is shipped in the
+integration (`brand/`), which Home Assistant displays from 2026.3.
+
+### Manual installation
+
+Copy `custom_components/rsu_tracker` into the `custom_components` folder of your
+Home Assistant configuration and restart.
+
+## Configuration
+
+### Setup
+
+1. **Share price sensor**: an existing `sensor` entity whose state is the share
+   price (for example a Yahoo Finance sensor), the instance name, the currency
+   (ISO 4217, `USD` by default) and the number of decimals of the values
+   (0 by default: rounded to the unit).
+2. **Vesting plan**:
+
+   | Setting | Default | Meaning |
+   |---|---|---|
+   | Number of vesting periods | 16 | A grant vests `1/periods` of its total each period |
+   | Months between two vestings | 3 | Quarterly vesting |
+   | Vesting dates | Fixed calendar | See below |
+   | Vesting day of the month | 8 | Fixed calendar only |
+   | First vesting month of the year | 3 (March) | Fixed calendar only |
+
+   - **Fixed calendar**: all grants vest on the same dates: the vesting day of
+     the first month, then every interval (with the defaults: 8 March, June,
+     September and December). A grant's first vesting is the first scheduled
+     date **strictly after** its grant date.
+   - **Grant anniversaries**: each grant vests every interval after its own
+     date (a grant on 15 January vests on 15 April, 15 July…).
+
+   For a grant dated on a scheduled date, both modes give the same result.
+
+### Options
+
+**Settings → Devices & services → RSU Tracker → Configure** opens a menu:
+
+- **Add a grant**: date and total number of RSUs;
+- **Edit a grant**;
+- **Remove grants** (several at once);
+- **List grants**, with their vested periods and unvested RSUs today;
+- **Settings**: price sensor, currency, decimals and plan parameters.
+
+Totals must be strictly positive integers, and two grants cannot have the same
+date and total. Grants are stored in the options of the config entry, on your
+Home Assistant instance only.
+
+### Entities
+
+All entities belong to one device named after the instance.
+
+| Entity | Unit | Notes |
+|---|---|---|
+| Unvested value | currency | `monetary`; attributes: `price`, `price_entity`, `rsu` |
+| Next vesting value | currency | `monetary`; attributes: `price`, `price_entity`, `rsu`, `next_vesting_date` |
+| Unvested RSUs | `RSU` | `state_class: measurement` |
+| RSUs at next vesting | `RSU` | `state_class: measurement` |
+| Next vesting date | — | `date`; `unknown` when no grant is still vesting |
+
+The value sensors use `state_class: total`: Home Assistant only accepts that
+state class for `monetary` sensors.
+
+The value sensors are **unavailable** (never 0) when the price is `unknown`,
+`unavailable`, not a number, or ≤ 0.
+
+The data is recomputed when the price sensor changes, every day just after
+midnight (local time), when the options change and at startup. There is no
+polling.
+
+### Services
+
+- `rsu_tracker.add_grant`: `config_entry_id`, `date`, `total`.
+- `rsu_tracker.remove_grant`: same fields; removes the grant with exactly
+  this date and total.
+
+```yaml
+action: rsu_tracker.add_grant
+data:
+  config_entry_id: 0123456789abcdef0123456789abcdef
+  date: "2026-06-08"
+  total: 480
+```
+
+## Calculation rules
+
+For a grant of `T` RSUs and a day `d`:
+
+- **Elapsed periods `q`**: the number of the grant's vesting dates that are
+  on or before `d`, capped at `periods`. A period counts as vested **on the
+  vesting day itself**, from midnight. For a grant dated on a scheduled date
+  this equals:
+
+  ```
+  months = (d.year - g.year) * 12 + (d.month - g.month) - (1 if d.day < g.day else 0)
+  q      = min(max(months // interval_months, 0), periods)
+  ```
+
+- **Unvested RSUs**: `unvested(T, q) = ceil(T × (periods − q) / periods)`,
+  computed with integers.
+- **RSUs at the next vesting**: `unvested(T, q) − unvested(T, q + 1)`.
+- **Future grants** (dated after today) are ignored. On its grant date a
+  grant counts with `q = 0`: all its RSUs are unvested.
+- **Next vesting date**: the nearest next vesting date among grants still
+  vesting. If grants vest on different dates, only the grants vesting on that
+  nearest date count in "RSUs at next vesting".
+- **Values**: `RSUs × price`, rounded half up to the configured decimals.
+- **Days that do not exist in a month**: the vesting date is the last day of
+  that month. A grant on 31 August vests on 30 November, then 28 or
+  29 February, then 31 May. The day never drifts.
+
+### Example (fictional data)
+
+On 2026-11-24, with 16 quarterly periods on the 8th of March, June, September
+and December:
+
+| Grant | Total | q | Unvested | At next vesting |
+|---|---:|---:|---:|---:|
+| 2022-12-08 | 400 | 15 | 25 | 25 |
+| 2023-12-08 | 350 | 11 | 110 | 22 |
+| 2025-06-08 | 500 | 5 | 344 | 31 |
+| 2026-06-08 | 480 | 1 | 450 | 30 |
+| 2027-01-15 | 300 | future | 0 | 0 |
+
+Unvested: **929** RSUs; next vesting on 2026-12-08: **108** RSUs. At a price of
+80.00: **74,320** unvested and **8,640** at the next vesting. On 2026-12-08 the
+unvested count drops to **821**.
+
+## Limitations
+
+- Values are **gross**, before tax and before any withholding
+  (sell-to-cover, net settlement).
+- **Rounding up (`ceil`) is an assumption** inferred from real statements, not
+  confirmed by plan documents. Depending on your plan, a difference of
+  ±1 RSU per grant is possible. The rule lives in one function,
+  `unvested_units()` in `custom_components/rsu_tracker/vesting.py`.
+- Your broker's actual vesting day can differ by a day or two from the
+  theoretical date.
+- The price comes from the chosen sensor; outside trading hours it is the last
+  known price.
+
+## Checking your own grants locally
+
+`scripts/check_local.py` runs the calculation without Home Assistant. Put your
+grants in `local/grants.json` (the `local/` folder is ignored by git) and run:
+
+```bash
+python3 scripts/check_local.py --date 2026-11-24 --price 80.00
+```
+
+Do not commit that file or paste its figures in an issue.
+
+## Development
+
+```bash
+uv venv -p 3.14 .venv
+uv pip install -p .venv pytest-homeassistant-custom-component ruff
+.venv/bin/python -m pytest
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+```
+
+Tests use fictional data only.
