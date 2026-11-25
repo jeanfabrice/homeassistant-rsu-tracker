@@ -1,0 +1,165 @@
+"""Recompute coordinator for RSU Tracker.
+
+There is no polling: the data is recomputed when the price sensor changes,
+shortly after local midnight, at startup and when the options change (the
+entry is reloaded).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+)
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    ATTR_DATE,
+    ATTR_TOTAL,
+    CONF_FIRST_MONTH,
+    CONF_GRANTS,
+    CONF_INTERVAL_MONTHS,
+    CONF_PERIODS,
+    CONF_PRICE_ENTITY,
+    CONF_SCHEDULE,
+    CONF_SETTINGS,
+    CONF_VESTING_DAY,
+    DEFAULTS,
+    DOMAIN,
+    MIDNIGHT_HOUR,
+    MIDNIGHT_MINUTE,
+    MIDNIGHT_SECOND,
+)
+from .vesting import Grant, Plan, Summary, parse_price, summarize
+
+_LOGGER = logging.getLogger(__name__)
+
+type RsuTrackerConfigEntry = ConfigEntry[RsuTrackerCoordinator]
+
+
+@dataclass(frozen=True, slots=True)
+class RsuTrackerData:
+    """Computed state shared by all entities."""
+
+    today: date
+    summary: Summary
+    price: Decimal | None
+
+
+# --------------------------------------------------------------------------
+# Settings and grants stored in the config entry
+# --------------------------------------------------------------------------
+
+
+def get_settings(entry: ConfigEntry) -> dict[str, Any]:
+    """Return the effective settings: defaults, setup data, then overrides."""
+    return {**DEFAULTS, **entry.data, **entry.options.get(CONF_SETTINGS, {})}
+
+
+def get_plan(settings: Mapping[str, Any]) -> Plan:
+    """Build the vesting plan from settings."""
+    return Plan(
+        periods=int(settings[CONF_PERIODS]),
+        interval_months=int(settings[CONF_INTERVAL_MONTHS]),
+        schedule=str(settings[CONF_SCHEDULE]),
+        vesting_day=int(settings[CONF_VESTING_DAY]),
+        first_month=int(settings[CONF_FIRST_MONTH]),
+    )
+
+
+def load_grants(options: Mapping[str, Any]) -> list[Grant]:
+    """Read the grants stored in the entry options."""
+    return sorted(
+        Grant(date.fromisoformat(item[ATTR_DATE]), int(item[ATTR_TOTAL]))
+        for item in options.get(CONF_GRANTS, [])
+    )
+
+
+def dump_grants(grants: Iterable[Grant]) -> list[dict[str, Any]]:
+    """Serialize grants for the entry options, sorted by date."""
+    return [
+        {ATTR_DATE: g.date.isoformat(), ATTR_TOTAL: g.total} for g in sorted(grants)
+    ]
+
+
+# --------------------------------------------------------------------------
+# Coordinator
+# --------------------------------------------------------------------------
+
+
+class RsuTrackerCoordinator(DataUpdateCoordinator[RsuTrackerData]):
+    """Compute RSU figures from the grants and the price sensor."""
+
+    config_entry: RsuTrackerConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: RsuTrackerConfigEntry) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=None,
+        )
+        self.settings = get_settings(entry)
+        self.plan = get_plan(self.settings)
+        self.grants = load_grants(entry.options)
+        self.price_entity: str = self.settings[CONF_PRICE_ENTITY]
+
+    def compute(self) -> RsuTrackerData:
+        """Compute the current data (synchronous, no I/O)."""
+        today = dt_util.now().date()
+        state = self.hass.states.get(self.price_entity)
+        price = parse_price(state.state if state is not None else None)
+        return RsuTrackerData(
+            today=today,
+            summary=summarize(self.grants, today, self.plan),
+            price=price,
+        )
+
+    async def _async_update_data(self) -> RsuTrackerData:
+        """Return freshly computed data."""
+        return self.compute()
+
+    @callback
+    def async_recompute(self) -> None:
+        """Recompute and push the data to the entities."""
+        self.async_set_updated_data(self.compute())
+
+    @callback
+    def async_start_tracking(self) -> None:
+        """Track the price sensor and local midnight."""
+
+        @callback
+        def _price_changed(event: Event[EventStateChangedData]) -> None:
+            self.async_recompute()
+
+        @callback
+        def _midnight(now: datetime) -> None:
+            self.async_recompute()
+
+        entry = self.config_entry
+        entry.async_on_unload(
+            async_track_state_change_event(
+                self.hass, [self.price_entity], _price_changed
+            )
+        )
+        entry.async_on_unload(
+            async_track_time_change(
+                self.hass,
+                _midnight,
+                hour=MIDNIGHT_HOUR,
+                minute=MIDNIGHT_MINUTE,
+                second=MIDNIGHT_SECOND,
+            )
+        )

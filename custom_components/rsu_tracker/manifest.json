@@ -1,0 +1,13 @@
+{
+  "domain": "rsu_tracker",
+  "name": "RSU Tracker",
+  "codeowners": ["@jeanfabrice"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/jeanfabrice/homeassistant-rsu-tracker",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/jeanfabrice/homeassistant-rsu-tracker/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

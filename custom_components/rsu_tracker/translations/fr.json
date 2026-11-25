@@ -1,0 +1,203 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RSU Tracker",
+        "description": "Choisissez le capteur qui fournit le cours de l'action.",
+        "data": {
+          "name": "Nom",
+          "price_entity": "Capteur du cours de l'action",
+          "currency": "Devise",
+          "precision": "Décimales des valeurs"
+        },
+        "data_description": {
+          "price_entity": "Un capteur dont l'état est le cours actuel de l'action, par exemple un capteur Yahoo Finance.",
+          "currency": "Code ISO 4217 de la devise du cours, par exemple USD.",
+          "precision": "Nombre de décimales des capteurs de valeur (0 arrondit à l'unité)."
+        }
+      },
+      "plan": {
+        "title": "Plan d'acquisition",
+        "description": "Chaque attribution acquiert 1/périodes de son total à chaque intervalle, autant de fois qu'il y a de périodes.",
+        "data": {
+          "periods": "Nombre de périodes d'acquisition",
+          "interval_months": "Mois entre deux acquisitions",
+          "schedule": "Dates d'acquisition",
+          "vesting_day": "Jour d'acquisition dans le mois",
+          "first_month": "Premier mois d'acquisition de l'année"
+        },
+        "data_description": {
+          "periods": "16 pour une acquisition trimestrielle sur 4 ans.",
+          "interval_months": "3 pour une acquisition trimestrielle.",
+          "schedule": "Calendrier fixe : toutes les attributions sont acquises aux mêmes dates. Anniversaires d'attribution : chaque attribution est acquise à intervalle régulier à partir de sa propre date.",
+          "vesting_day": "Calendrier fixe uniquement. Les mois plus courts utilisent leur dernier jour.",
+          "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
+        }
+      }
+    },
+    "error": {
+      "invalid_currency": "Code de devise ISO 4217 invalide."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "RSU Tracker",
+        "menu_options": {
+          "add_grant": "Ajouter une attribution",
+          "edit_grant": "Modifier une attribution",
+          "remove_grant": "Supprimer des attributions",
+          "list_grants": "Lister les attributions",
+          "settings": "Paramètres"
+        }
+      },
+      "add_grant": {
+        "title": "Ajouter une attribution",
+        "data": {
+          "date": "Date d'attribution",
+          "total": "Nombre total de RSU"
+        }
+      },
+      "edit_grant": {
+        "title": "Modifier une attribution",
+        "data": {
+          "grant": "Attribution"
+        }
+      },
+      "edit_grant_details": {
+        "title": "Modifier une attribution",
+        "description": "Modification de {grant}.",
+        "data": {
+          "date": "Date d'attribution",
+          "total": "Nombre total de RSU"
+        }
+      },
+      "remove_grant": {
+        "title": "Supprimer des attributions",
+        "data": {
+          "grants": "Attributions à supprimer"
+        }
+      },
+      "list_grants": {
+        "title": "Attributions ({count})",
+        "description": "| Date | Total | Périodes acquises · RSU non acquises |\n|---|---:|---|\n{grants}\n\nValidez pour revenir au menu."
+      },
+      "settings": {
+        "title": "Paramètres",
+        "data": {
+          "price_entity": "Capteur du cours de l'action",
+          "currency": "Devise",
+          "precision": "Décimales des valeurs",
+          "periods": "Nombre de périodes d'acquisition",
+          "interval_months": "Mois entre deux acquisitions",
+          "schedule": "Dates d'acquisition",
+          "vesting_day": "Jour d'acquisition dans le mois",
+          "first_month": "Premier mois d'acquisition de l'année"
+        }
+      }
+    },
+    "error": {
+      "invalid_currency": "Code de devise ISO 4217 invalide.",
+      "invalid_date": "Date invalide.",
+      "invalid_total": "Le total doit être un entier strictement positif.",
+      "duplicate_grant": "Une attribution avec la même date et le même total existe déjà.",
+      "grant_not_found": "Attribution introuvable."
+    },
+    "abort": {
+      "no_grants": "Aucune attribution pour l'instant."
+    }
+  },
+  "selector": {
+    "schedule": {
+      "options": {
+        "calendar": "Calendrier fixe",
+        "grant": "Anniversaires d'attribution"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "unvested_value": {
+        "name": "Valeur non acquise",
+        "state_attributes": {
+          "price": { "name": "Cours" },
+          "price_entity": { "name": "Capteur du cours" },
+          "rsu": { "name": "RSU" }
+        }
+      },
+      "next_vesting_value": {
+        "name": "Valeur de la prochaine acquisition",
+        "state_attributes": {
+          "price": { "name": "Cours" },
+          "price_entity": { "name": "Capteur du cours" },
+          "rsu": { "name": "RSU" },
+          "next_vesting_date": { "name": "Date de la prochaine acquisition" }
+        }
+      },
+      "unvested_units": {
+        "name": "RSU non acquises"
+      },
+      "next_vesting_units": {
+        "name": "RSU à la prochaine acquisition"
+      },
+      "next_vesting_date": {
+        "name": "Date de la prochaine acquisition"
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "Aucune entrée RSU Tracker avec l'identifiant {entry_id}."
+    },
+    "invalid_date": {
+      "message": "Date invalide."
+    },
+    "invalid_total": {
+      "message": "Le total doit être un entier strictement positif."
+    },
+    "duplicate_grant": {
+      "message": "Une attribution avec la même date et le même total existe déjà."
+    },
+    "grant_not_found": {
+      "message": "Aucune attribution avec cette date et ce total."
+    }
+  },
+  "services": {
+    "add_grant": {
+      "name": "Ajouter une attribution",
+      "description": "Ajoute une attribution de RSU à une entrée RSU Tracker.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrée",
+          "description": "L'entrée RSU Tracker à modifier."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Date d'attribution."
+        },
+        "total": {
+          "name": "Total",
+          "description": "Nombre total de RSU de l'attribution."
+        }
+      }
+    },
+    "remove_grant": {
+      "name": "Supprimer une attribution",
+      "description": "Supprime l'attribution de RSU ayant exactement cette date et ce total.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entrée",
+          "description": "L'entrée RSU Tracker à modifier."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Date d'attribution."
+        },
+        "total": {
+          "name": "Total",
+          "description": "Nombre total de RSU de l'attribution."
+        }
+      }
+    }
+  }
+}

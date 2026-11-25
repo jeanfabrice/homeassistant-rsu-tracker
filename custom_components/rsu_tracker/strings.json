@@ -1,0 +1,203 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RSU Tracker",
+        "description": "Choose the sensor that provides the share price.",
+        "data": {
+          "name": "Name",
+          "price_entity": "Share price sensor",
+          "currency": "Currency",
+          "precision": "Value decimals"
+        },
+        "data_description": {
+          "price_entity": "A sensor whose state is the current share price, for example a Yahoo Finance sensor.",
+          "currency": "ISO 4217 code of the price currency, for example USD.",
+          "precision": "Number of decimals of the value sensors (0 rounds to the unit)."
+        }
+      },
+      "plan": {
+        "title": "Vesting plan",
+        "description": "Each grant vests 1/periods of its total every interval, periods times.",
+        "data": {
+          "periods": "Number of vesting periods",
+          "interval_months": "Months between two vestings",
+          "schedule": "Vesting dates",
+          "vesting_day": "Vesting day of the month",
+          "first_month": "First vesting month of the year"
+        },
+        "data_description": {
+          "periods": "16 for quarterly vesting over 4 years.",
+          "interval_months": "3 for quarterly vesting.",
+          "schedule": "Fixed calendar: all grants vest on the same dates. Grant anniversaries: each grant vests every interval after its own date.",
+          "vesting_day": "Fixed calendar only. On shorter months, the last day of the month is used.",
+          "first_month": "Fixed calendar only. With 3 months and March, vesting happens in March, June, September and December."
+        }
+      }
+    },
+    "error": {
+      "invalid_currency": "Invalid ISO 4217 currency code."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "RSU Tracker",
+        "menu_options": {
+          "add_grant": "Add a grant",
+          "edit_grant": "Edit a grant",
+          "remove_grant": "Remove grants",
+          "list_grants": "List grants",
+          "settings": "Settings"
+        }
+      },
+      "add_grant": {
+        "title": "Add a grant",
+        "data": {
+          "date": "Grant date",
+          "total": "Total number of RSUs"
+        }
+      },
+      "edit_grant": {
+        "title": "Edit a grant",
+        "data": {
+          "grant": "Grant"
+        }
+      },
+      "edit_grant_details": {
+        "title": "Edit a grant",
+        "description": "Editing {grant}.",
+        "data": {
+          "date": "Grant date",
+          "total": "Total number of RSUs"
+        }
+      },
+      "remove_grant": {
+        "title": "Remove grants",
+        "data": {
+          "grants": "Grants to remove"
+        }
+      },
+      "list_grants": {
+        "title": "Grants ({count})",
+        "description": "| Date | Total | Vested periods · unvested RSUs |\n|---|---:|---|\n{grants}\n\nSubmit to go back to the menu."
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "price_entity": "Share price sensor",
+          "currency": "Currency",
+          "precision": "Value decimals",
+          "periods": "Number of vesting periods",
+          "interval_months": "Months between two vestings",
+          "schedule": "Vesting dates",
+          "vesting_day": "Vesting day of the month",
+          "first_month": "First vesting month of the year"
+        }
+      }
+    },
+    "error": {
+      "invalid_currency": "Invalid ISO 4217 currency code.",
+      "invalid_date": "Invalid date.",
+      "invalid_total": "The total must be a strictly positive integer.",
+      "duplicate_grant": "A grant with the same date and total already exists.",
+      "grant_not_found": "Grant not found."
+    },
+    "abort": {
+      "no_grants": "There is no grant yet."
+    }
+  },
+  "selector": {
+    "schedule": {
+      "options": {
+        "calendar": "Fixed calendar",
+        "grant": "Grant anniversaries"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "unvested_value": {
+        "name": "Unvested value",
+        "state_attributes": {
+          "price": { "name": "Price" },
+          "price_entity": { "name": "Price sensor" },
+          "rsu": { "name": "RSUs" }
+        }
+      },
+      "next_vesting_value": {
+        "name": "Next vesting value",
+        "state_attributes": {
+          "price": { "name": "Price" },
+          "price_entity": { "name": "Price sensor" },
+          "rsu": { "name": "RSUs" },
+          "next_vesting_date": { "name": "Next vesting date" }
+        }
+      },
+      "unvested_units": {
+        "name": "Unvested RSUs"
+      },
+      "next_vesting_units": {
+        "name": "RSUs at next vesting"
+      },
+      "next_vesting_date": {
+        "name": "Next vesting date"
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "No RSU Tracker entry with ID {entry_id}."
+    },
+    "invalid_date": {
+      "message": "Invalid date."
+    },
+    "invalid_total": {
+      "message": "The total must be a strictly positive integer."
+    },
+    "duplicate_grant": {
+      "message": "A grant with the same date and total already exists."
+    },
+    "grant_not_found": {
+      "message": "No grant with this date and total."
+    }
+  },
+  "services": {
+    "add_grant": {
+      "name": "Add grant",
+      "description": "Adds an RSU grant to an RSU Tracker entry.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "The RSU Tracker entry to update."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Grant date."
+        },
+        "total": {
+          "name": "Total",
+          "description": "Total number of RSUs of the grant."
+        }
+      }
+    },
+    "remove_grant": {
+      "name": "Remove grant",
+      "description": "Removes the RSU grant with this exact date and total.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "The RSU Tracker entry to update."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Grant date."
+        },
+        "total": {
+          "name": "Total",
+          "description": "Total number of RSUs of the grant."
+        }
+      }
+    }
+  }
+}

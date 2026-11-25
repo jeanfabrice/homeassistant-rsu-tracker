@@ -1,0 +1,59 @@
+"""Constants for the RSU Tracker integration."""
+
+from __future__ import annotations
+
+from typing import Final
+
+from .vesting import (
+    DEFAULT_FIRST_MONTH,
+    DEFAULT_INTERVAL_MONTHS,
+    DEFAULT_PERIODS,
+    DEFAULT_VESTING_DAY,
+    SCHEDULE_CALENDAR,
+)
+
+DOMAIN: Final = "rsu_tracker"
+DEFAULT_NAME: Final = "RSU Tracker"
+
+# Settings (config entry data, overridable from the options "settings" step).
+CONF_PRICE_ENTITY: Final = "price_entity"
+CONF_CURRENCY: Final = "currency"
+CONF_PRECISION: Final = "precision"
+CONF_PERIODS: Final = "periods"
+CONF_INTERVAL_MONTHS: Final = "interval_months"
+CONF_SCHEDULE: Final = "schedule"
+CONF_VESTING_DAY: Final = "vesting_day"
+CONF_FIRST_MONTH: Final = "first_month"
+
+# Options.
+CONF_GRANTS: Final = "grants"
+CONF_SETTINGS: Final = "settings"
+
+# Grant fields (options, services).
+ATTR_DATE: Final = "date"
+ATTR_TOTAL: Final = "total"
+ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
+
+DEFAULT_CURRENCY: Final = "USD"
+DEFAULT_PRECISION: Final = 0
+DEFAULT_SCHEDULE: Final = SCHEDULE_CALENDAR
+
+DEFAULTS: Final[dict[str, object]] = {
+    CONF_CURRENCY: DEFAULT_CURRENCY,
+    CONF_PRECISION: DEFAULT_PRECISION,
+    CONF_PERIODS: DEFAULT_PERIODS,
+    CONF_INTERVAL_MONTHS: DEFAULT_INTERVAL_MONTHS,
+    CONF_SCHEDULE: DEFAULT_SCHEDULE,
+    CONF_VESTING_DAY: DEFAULT_VESTING_DAY,
+    CONF_FIRST_MONTH: DEFAULT_FIRST_MONTH,
+}
+
+SERVICE_ADD_GRANT: Final = "add_grant"
+SERVICE_REMOVE_GRANT: Final = "remove_grant"
+
+UNIT_RSU: Final = "RSU"
+
+# Recompute shortly after local midnight so elapsed periods advance.
+MIDNIGHT_HOUR: Final = 0
+MIDNIGHT_MINUTE: Final = 0
+MIDNIGHT_SECOND: Final = 5
