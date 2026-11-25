@@ -9,7 +9,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.rsu_tracker.const import (
     CONF_FIRST_MONTH,
-    CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
@@ -47,13 +46,31 @@ def auto_enable_custom_integrations(
     yield
 
 
+def grant_subentry(grant: dict) -> dict:
+    """Subentry data of a fictional grant."""
+    return {
+        "subentry_type": "grant",
+        "title": f"{grant['date']} — {grant['total']} RSU",
+        "data": dict(grant),
+        "unique_id": f"{grant['date']}|{grant['total']}",
+    }
+
+
+def grants_of(entry) -> list[dict]:
+    """The grants of an entry, as sorted plain dicts."""
+    return sorted(
+        (dict(sub.data) for sub in entry.subentries.values()),
+        key=lambda g: (g["date"], g["total"]),
+    )
+
+
 @pytest.fixture
 def mock_entry() -> MockConfigEntry:
     """A config entry with the fictional grants."""
     return MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=3,
+        minor_version=4,
         data=dict(ENTRY_DATA),
-        options={CONF_GRANTS: [dict(g) for g in FICTIONAL_GRANTS]},
+        subentries_data=[grant_subentry(g) for g in FICTIONAL_GRANTS],
     )

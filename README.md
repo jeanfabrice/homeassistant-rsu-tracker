@@ -7,8 +7,8 @@ A custom Home Assistant integration that tracks the value of your RSUs
 - the value of the RSUs that will vest at the **next vesting date**, at the
   current share price.
 
-Everything is configured from the UI. Grants are added, edited and removed from
-the integration options; no YAML or template is needed.
+Everything is configured from the UI. Grants are listed on the integration page
+and added, edited and removed there; no YAML or template is needed.
 
 ## Installation (HACS)
 
@@ -18,7 +18,7 @@ the integration options; no YAML or template is needed.
 4. Go to **Settings → Devices & services → Add integration** and pick
    **RSU Tracker**.
 
-Requires Home Assistant 2025.2 or later. The integration icon is shipped in the
+Requires Home Assistant 2025.4 or later. The integration icon is shipped in the
 integration (`brand/`), which Home Assistant displays from 2026.3.
 
 ### Manual installation
@@ -52,26 +52,33 @@ Home Assistant configuration and restart.
 
    For a grant dated on a scheduled date, both modes give the same result.
 
-### Options
+### Grants
 
-**Settings → Devices & services → RSU Tracker → Configure** opens a menu:
+Grants are **subentries** of the instance. On **Settings → Devices & services →
+RSU Tracker**:
 
-- **Add a grant**: date and total number of RSUs;
-- **Edit a grant**;
-- **Remove grants** (several at once);
-- **List grants**, with their vested periods and unvested RSUs today;
-- **Settings**: price sensor, optional currency and plan parameters.
+- **Add grant** (button on the instance): date and total number of RSUs;
+- each grant is listed under the instance, titled `YYYY-MM-DD — N RSU`; its ⋮
+  menu lets you **edit** or **delete** it.
 
-Totals must be strictly positive integers, and two grants cannot have the same
-date and total. Grants are stored in the options of the config entry, on your
-Home Assistant instance only.
+The sensors are recomputed after each change. Totals must be strictly positive
+integers, and two grants cannot have the same date and total. Grants are stored
+in the config entry, on your Home Assistant instance only.
+
+Grants created with version 0.3 or earlier (stored in the options) are moved to
+subentries automatically when Home Assistant starts.
+
+### Settings
+
+**Configure** on the instance changes the price sensor, the optional currency
+and the plan parameters.
 
 ### Currency
 
 The currency is the unit of the value sensors; it does not change the
 calculation. It is detected, in this order:
 
-1. the currency forced in **Configure → Settings** (optional; leave it empty
+1. the currency forced in **Configure** (optional; leave it empty
    for automatic detection);
 2. the unit of the price sensor (`unit_of_measurement`, for example `USD` on a
    Yahoo Finance sensor);
@@ -91,6 +98,9 @@ All entities belong to one device named after the instance.
 | Unvested RSUs | `RSU` | `state_class: measurement` |
 | RSUs at next vesting | `RSU` | `state_class: measurement` |
 | Next vesting date | — | `date`; `unknown` when no grant is still vesting |
+
+Each sensor has its own icon (`mdi:cash-lock`, `mdi:cash-clock`,
+`mdi:chart-timeline-variant`, `mdi:progress-clock`, `mdi:calendar-clock`).
 
 The value sensors publish the **exact** value (RSUs × price) and are displayed
 rounded to the unit by default. To show decimals, open the entity settings in

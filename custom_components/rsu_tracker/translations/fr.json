@@ -32,50 +32,43 @@
       }
     }
   },
+  "config_subentries": {
+    "grant": {
+      "entry_type": "Attribution",
+      "initiate_flow": {
+        "user": "Ajouter une attribution",
+        "reconfigure": "Modifier l'attribution"
+      },
+      "step": {
+        "user": {
+          "title": "Ajouter une attribution",
+          "data": {
+            "date": "Date d'attribution",
+            "total": "Nombre total de RSU"
+          }
+        },
+        "reconfigure": {
+          "title": "Modifier une attribution",
+          "description": "Modification de {grant}.",
+          "data": {
+            "date": "Date d'attribution",
+            "total": "Nombre total de RSU"
+          }
+        }
+      },
+      "error": {
+        "invalid_date": "Date invalide.",
+        "invalid_total": "Le total doit être un entier strictement positif.",
+        "duplicate_grant": "Une attribution avec la même date et le même total existe déjà."
+      },
+      "abort": {
+        "entry_not_loaded": "L'entrée RSU Tracker doit être chargée pour ajouter des attributions."
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {
-        "title": "RSU Tracker",
-        "menu_options": {
-          "add_grant": "Ajouter une attribution",
-          "edit_grant": "Modifier une attribution",
-          "remove_grant": "Supprimer des attributions",
-          "list_grants": "Lister les attributions",
-          "settings": "Paramètres"
-        }
-      },
-      "add_grant": {
-        "title": "Ajouter une attribution",
-        "data": {
-          "date": "Date d'attribution",
-          "total": "Nombre total de RSU"
-        }
-      },
-      "edit_grant": {
-        "title": "Modifier une attribution",
-        "data": {
-          "grant": "Attribution"
-        }
-      },
-      "edit_grant_details": {
-        "title": "Modifier une attribution",
-        "description": "Modification de {grant}.",
-        "data": {
-          "date": "Date d'attribution",
-          "total": "Nombre total de RSU"
-        }
-      },
-      "remove_grant": {
-        "title": "Supprimer des attributions",
-        "data": {
-          "grants": "Attributions à supprimer"
-        }
-      },
-      "list_grants": {
-        "title": "Attributions ({count})",
-        "description": "| Date | Total | Périodes acquises · RSU non acquises |\n|---|---:|---|\n{grants}\n\nValidez pour revenir au menu."
-      },
-      "settings": {
         "title": "Paramètres",
         "data": {
           "price_entity": "Capteur du cours de l'action",
@@ -92,14 +85,7 @@
       }
     },
     "error": {
-      "invalid_currency": "Code de devise ISO 4217 invalide.",
-      "invalid_date": "Date invalide.",
-      "invalid_total": "Le total doit être un entier strictement positif.",
-      "duplicate_grant": "Une attribution avec la même date et le même total existe déjà.",
-      "grant_not_found": "Attribution introuvable."
-    },
-    "abort": {
-      "no_grants": "Aucune attribution pour l'instant."
+      "invalid_currency": "Code de devise ISO 4217 invalide."
     }
   },
   "selector": {

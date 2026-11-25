@@ -32,50 +32,43 @@
       }
     }
   },
+  "config_subentries": {
+    "grant": {
+      "entry_type": "Grant",
+      "initiate_flow": {
+        "user": "Add grant",
+        "reconfigure": "Edit grant"
+      },
+      "step": {
+        "user": {
+          "title": "Add a grant",
+          "data": {
+            "date": "Grant date",
+            "total": "Total number of RSUs"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit a grant",
+          "description": "Editing {grant}.",
+          "data": {
+            "date": "Grant date",
+            "total": "Total number of RSUs"
+          }
+        }
+      },
+      "error": {
+        "invalid_date": "Invalid date.",
+        "invalid_total": "The total must be a strictly positive integer.",
+        "duplicate_grant": "A grant with the same date and total already exists."
+      },
+      "abort": {
+        "entry_not_loaded": "The RSU Tracker entry must be loaded to add grants."
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {
-        "title": "RSU Tracker",
-        "menu_options": {
-          "add_grant": "Add a grant",
-          "edit_grant": "Edit a grant",
-          "remove_grant": "Remove grants",
-          "list_grants": "List grants",
-          "settings": "Settings"
-        }
-      },
-      "add_grant": {
-        "title": "Add a grant",
-        "data": {
-          "date": "Grant date",
-          "total": "Total number of RSUs"
-        }
-      },
-      "edit_grant": {
-        "title": "Edit a grant",
-        "data": {
-          "grant": "Grant"
-        }
-      },
-      "edit_grant_details": {
-        "title": "Edit a grant",
-        "description": "Editing {grant}.",
-        "data": {
-          "date": "Grant date",
-          "total": "Total number of RSUs"
-        }
-      },
-      "remove_grant": {
-        "title": "Remove grants",
-        "data": {
-          "grants": "Grants to remove"
-        }
-      },
-      "list_grants": {
-        "title": "Grants ({count})",
-        "description": "| Date | Total | Vested periods · unvested RSUs |\n|---|---:|---|\n{grants}\n\nSubmit to go back to the menu."
-      },
-      "settings": {
         "title": "Settings",
         "data": {
           "price_entity": "Share price sensor",
@@ -92,14 +85,7 @@
       }
     },
     "error": {
-      "invalid_currency": "Invalid ISO 4217 currency code.",
-      "invalid_date": "Invalid date.",
-      "invalid_total": "The total must be a strictly positive integer.",
-      "duplicate_grant": "A grant with the same date and total already exists.",
-      "grant_not_found": "Grant not found."
-    },
-    "abort": {
-      "no_grants": "There is no grant yet."
+      "invalid_currency": "Invalid ISO 4217 currency code."
     }
   },
   "selector": {

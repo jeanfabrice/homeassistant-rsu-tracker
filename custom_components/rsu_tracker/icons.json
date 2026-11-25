@@ -1,0 +1,29 @@
+{
+  "entity": {
+    "sensor": {
+      "unvested_value": {
+        "default": "mdi:cash-lock"
+      },
+      "next_vesting_value": {
+        "default": "mdi:cash-clock"
+      },
+      "unvested_units": {
+        "default": "mdi:chart-timeline-variant"
+      },
+      "next_vesting_units": {
+        "default": "mdi:progress-clock"
+      },
+      "next_vesting_date": {
+        "default": "mdi:calendar-clock"
+      }
+    }
+  },
+  "services": {
+    "add_grant": {
+      "service": "mdi:plus-circle-outline"
+    },
+    "remove_grant": {
+      "service": "mdi:minus-circle-outline"
+    }
+  }
+}

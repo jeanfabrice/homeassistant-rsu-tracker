@@ -7,9 +7,9 @@ from homeassistant.exceptions import ServiceValidationError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rsu_tracker.const import CONF_GRANTS, DOMAIN
+from custom_components.rsu_tracker.const import DOMAIN
 
-from .conftest import PRICE_ENTITY
+from .conftest import PRICE_ENTITY, grants_of
 
 
 @pytest.fixture
@@ -41,7 +41,8 @@ async def test_add_and_remove(
         blocking=True,
     )
     await hass.async_block_till_done()
-    assert {"date": "2024-03-08", "total": 160} in loaded_entry.options[CONF_GRANTS]
+    assert {"date": "2024-03-08", "total": 160} in grants_of(loaded_entry)
+    assert hass.states.get("sensor.rsu_tracker_unvested_rsus") is not None
 
     await hass.services.async_call(
         DOMAIN,
@@ -54,8 +55,8 @@ async def test_add_and_remove(
         blocking=True,
     )
     await hass.async_block_till_done()
-    assert {"date": "2024-03-08", "total": 160} not in loaded_entry.options[CONF_GRANTS]
-    assert len(loaded_entry.options[CONF_GRANTS]) == 5
+    assert {"date": "2024-03-08", "total": 160} not in grants_of(loaded_entry)
+    assert len(grants_of(loaded_entry)) == 5
 
 
 @pytest.mark.parametrize(
@@ -80,7 +81,7 @@ async def test_service_errors(
             blocking=True,
         )
     assert err.value.translation_key == key
-    assert len(loaded_entry.options[CONF_GRANTS]) == 5
+    assert len(grants_of(loaded_entry)) == 5
 
 
 async def test_unknown_entry(hass: HomeAssistant, loaded_entry) -> None:

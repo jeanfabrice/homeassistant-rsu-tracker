@@ -15,9 +15,9 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.rsu_tracker.const import CONF_GRANTS, DOMAIN
+from custom_components.rsu_tracker.const import DOMAIN
 
-from .conftest import ENTRY_DATA, PRICE_ENTITY, USD
+from .conftest import ENTRY_DATA, PRICE_ENTITY, USD, grants_of
 
 UNVESTED_VALUE = "sensor.rsu_tracker_unvested_value"
 NEXT_VALUE = "sensor.rsu_tracker_next_vesting_value"
@@ -174,9 +174,8 @@ async def test_no_active_grant(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=3,
+        minor_version=4,
         data=dict(ENTRY_DATA),
-        options={CONF_GRANTS: []},
     )
     await _setup(hass, entry)
     assert hass.states.get(UNVESTED_UNITS).state == "0"
@@ -239,9 +238,9 @@ async def test_forced_currency(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=3,
+        minor_version=4,
         data=dict(ENTRY_DATA),
-        options={CONF_GRANTS: [], "settings": {**ENTRY_DATA, "currency": "JPY"}},
+        options={"settings": {**ENTRY_DATA, "currency": "JPY"}},
     )
     hass.states.async_set(PRICE_ENTITY, "80", USD)
     await _setup(hass, entry)
@@ -256,11 +255,11 @@ async def test_migrate_drops_setup_currency(hass: HomeAssistant) -> None:
         version=1,
         minor_version=1,
         data={**ENTRY_DATA, "currency": "USD", "precision": 2},
-        options={CONF_GRANTS: []},
+        options={"grants": []},
     )
     hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CAD"})
     await _setup(hass, entry)
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     assert "currency" not in entry.data
     assert "precision" not in entry.data
     assert hass.states.get(UNVESTED_VALUE).attributes["unit_of_measurement"] == "CAD"
@@ -275,17 +274,17 @@ async def test_migrate_drops_precision(hass: HomeAssistant) -> None:
         minor_version=2,
         data={**ENTRY_DATA, "precision": 0},
         options={
-            CONF_GRANTS: [{"date": "2026-06-08", "total": 480}],
+            "grants": [{"date": "2026-06-08", "total": 480}],
             "settings": {**ENTRY_DATA, "precision": 2, "currency": "EUR"},
         },
     )
     hass.states.async_set(PRICE_ENTITY, "80", USD)
     await _setup(hass, entry)
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     assert "precision" not in entry.data
     assert "precision" not in entry.options["settings"]
     assert entry.options["settings"]["currency"] == "EUR"
-    assert entry.options[CONF_GRANTS] == [{"date": "2026-06-08", "total": 480}]
+    assert grants_of(entry) == [{"date": "2026-06-08", "total": 480}]
 
 
 async def test_display_precision_suggested(
@@ -297,3 +296,34 @@ async def test_display_precision_suggested(
     for entity_id in (UNVESTED_VALUE, NEXT_VALUE):
         options = entity_registry.async_get(entity_id).options
         assert options["sensor"]["suggested_display_precision"] == 0
+
+
+async def test_migrate_grants_to_subentries(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Grants stored in the options become subentries, figures unchanged."""
+    freezer.move_to(_local(2026, 11, 24, 12, 0, 0))
+    legacy = [
+        {"date": "2022-12-08", "total": 400},
+        {"date": "2023-12-08", "total": 350},
+        {"date": "2025-06-08", "total": 500},
+        {"date": "2026-06-08", "total": 480},
+        {"date": "2027-01-15", "total": 300},
+    ]
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RSU Tracker",
+        version=1,
+        minor_version=3,
+        data=dict(ENTRY_DATA),
+        options={"grants": legacy},
+    )
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    await _setup(hass, entry)
+    assert entry.minor_version == 4
+    assert "grants" not in entry.options
+    assert grants_of(entry) == legacy
+    titles = sorted(sub.title for sub in entry.subentries.values())
+    assert titles[0] == "2022-12-08 — 400 RSU"
+    assert hass.states.get(UNVESTED_UNITS).state == "929"
+    assert hass.states.get(UNVESTED_VALUE).state == "74320"

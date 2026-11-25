@@ -7,8 +7,20 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_CURRENCY, CONF_SETTINGS, DOMAIN, LEGACY_CONF_PRECISION
-from .coordinator import RsuTrackerConfigEntry, RsuTrackerCoordinator
+from .const import (
+    CONF_CURRENCY,
+    CONF_GRANTS,
+    CONF_SETTINGS,
+    DOMAIN,
+    LEGACY_CONF_PRECISION,
+)
+from .coordinator import (
+    RsuTrackerConfigEntry,
+    RsuTrackerCoordinator,
+    grants_from_entry,
+    load_grants,
+    new_grant_subentry,
+)
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [Platform.SENSOR]
@@ -64,6 +76,15 @@ async def async_migrate_entry(
         hass.config_entries.async_update_entry(
             entry, data=data, options=options, minor_version=3
         )
+    if entry.minor_version < 4:
+        # 1.3 -> 1.4: grants move from the options to "grant" subentries.
+        existing = set(grants_from_entry(entry))
+        for grant in load_grants(entry.options):
+            if grant not in existing:
+                existing.add(grant)
+                hass.config_entries.async_add_subentry(entry, new_grant_subentry(grant))
+        options = {k: v for k, v in entry.options.items() if k != CONF_GRANTS}
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=4)
     return True
 
 

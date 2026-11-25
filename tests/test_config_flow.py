@@ -1,20 +1,27 @@
-"""Tests for the config and options flows."""
+"""Tests for the config flow, grant subentry flows and options flow."""
 
 from __future__ import annotations
 
-from datetime import datetime
-
-from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
-from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rsu_tracker.const import CONF_GRANTS, CONF_SETTINGS, DOMAIN
+from custom_components.rsu_tracker.const import CONF_SETTINGS, DOMAIN
 
-from .conftest import ENTRY_DATA, PRICE_ENTITY
+from .conftest import ENTRY_DATA, PRICE_ENTITY, grants_of
+
+UNVESTED_UNITS = "sensor.rsu_tracker_unvested_rsus"
+
+SETTINGS_INPUT = {
+    "price_entity": PRICE_ENTITY,
+    "periods": 16,
+    "interval_months": 3,
+    "schedule": "calendar",
+    "vesting_day": 8,
+    "first_month": 3,
+}
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -24,11 +31,26 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
-async def _open_options(hass: HomeAssistant, entry: MockConfigEntry, step: str):
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.MENU
-    return await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": step}
+def _subentry_id(entry: MockConfigEntry, date: str, total: int) -> str:
+    for sub in entry.subentries.values():
+        if sub.data == {"date": date, "total": total}:
+            return sub.subentry_id
+    raise AssertionError("grant not found")
+
+
+async def _start_add(hass: HomeAssistant, entry: MockConfigEntry):
+    return await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "grant"), context={"source": config_entries.SOURCE_USER}
+    )
+
+
+async def _start_edit(hass: HomeAssistant, entry: MockConfigEntry, subentry_id: str):
+    return await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "grant"),
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "subentry_id": subentry_id,
+        },
     )
 
 
@@ -38,7 +60,7 @@ async def _open_options(hass: HomeAssistant, entry: MockConfigEntry, step: str):
 
 
 async def test_user_flow(hass: HomeAssistant) -> None:
-    """The two setup steps create an entry with the defaults."""
+    """The two setup steps create an entry with the defaults and no grant."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -46,11 +68,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["step_id"] == "user"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "name": "My RSUs",
-            "price_entity": PRICE_ENTITY,
-        },
+        result["flow_id"], {"name": "My RSUs", "price_entity": PRICE_ENTITY}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "plan"
@@ -68,29 +86,33 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "My RSUs"
     assert result["data"] == ENTRY_DATA
-    assert result["options"] == {CONF_GRANTS: []}
     await hass.async_block_till_done()
+    entry = result["result"]
+    assert entry.minor_version == 4
+    assert entry.subentries == {}
     assert len(hass.states.async_entity_ids("sensor")) == 5
 
 
 # --------------------------------------------------------------------------
-# Options flow: grants
+# Grant subentries
 # --------------------------------------------------------------------------
 
 
 async def test_add_grant(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
-    """Adding a grant stores it sorted and reloads the sensors."""
+    """Adding a grant creates a subentry and updates the sensors."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "add_grant")
-    assert result["step_id"] == "add_grant"
-    result = await hass.config_entries.options.async_configure(
+    result = await _start_add(hass, mock_entry)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"date": "2024-03-08", "total": 160.0}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "2024-03-08 — 160 RSU"
     await hass.async_block_till_done()
-    grants = mock_entry.options[CONF_GRANTS]
-    assert {"date": "2024-03-08", "total": 160} in grants
-    assert [g["date"] for g in grants] == sorted(g["date"] for g in grants)
+    assert {"date": "2024-03-08", "total": 160} in grants_of(mock_entry)
+    assert len(grants_of(mock_entry)) == 6
+    assert hass.states.get(UNVESTED_UNITS) is not None
 
 
 @pytest.mark.parametrize(
@@ -105,12 +127,13 @@ async def test_add_grant_errors(
 ) -> None:
     """Invalid or duplicate grants are rejected."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "add_grant")
-    result = await hass.config_entries.options.async_configure(
+    result = await _start_add(hass, mock_entry)
+    result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], user_input
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
+    assert len(grants_of(mock_entry)) == 5
 
 
 @pytest.mark.parametrize(
@@ -122,100 +145,79 @@ async def test_add_grant_rejected_by_selectors(
 ) -> None:
     """The form selectors already reject a zero total or an impossible date."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "add_grant")
+    result = await _start_add(hass, mock_entry)
     with pytest.raises(InvalidData):
-        await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+        await hass.config_entries.subentries.async_configure(
+            result["flow_id"], user_input
+        )
+
+
+async def test_add_grant_entry_not_loaded(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """Grants cannot be added while the entry is not loaded."""
+    mock_entry.add_to_hass(hass)
+    result = await _start_add(hass, mock_entry)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "entry_not_loaded"
 
 
 async def test_edit_grant(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
-    """A grant can be edited."""
+    """A grant can be edited in place."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "edit_grant")
-    assert result["step_id"] == "edit_grant"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"grant": "2026-06-08|480"}
-    )
-    assert result["step_id"] == "edit_grant_details"
+    subentry_id = _subentry_id(mock_entry, "2026-06-08", 480)
+    result = await _start_edit(hass, mock_entry, subentry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
     assert result["description_placeholders"] == {"grant": "2026-06-08 — 480 RSU"}
-    result = await hass.config_entries.options.async_configure(
+    result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"date": "2026-06-08", "total": 640}
     )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
-    grants = mock_entry.options[CONF_GRANTS]
-    assert {"date": "2026-06-08", "total": 640} in grants
-    assert {"date": "2026-06-08", "total": 480} not in grants
-    assert len(grants) == 5
+    subentry = mock_entry.subentries[subentry_id]
+    assert dict(subentry.data) == {"date": "2026-06-08", "total": 640}
+    assert subentry.title == "2026-06-08 — 640 RSU"
+    assert subentry.unique_id == "2026-06-08|640"
+    assert len(grants_of(mock_entry)) == 5
+
+
+async def test_edit_grant_unchanged(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """Saving a grant without changes is not a duplicate of itself."""
+    await _setup(hass, mock_entry)
+    subentry_id = _subentry_id(mock_entry, "2026-06-08", 480)
+    result = await _start_edit(hass, mock_entry, subentry_id)
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"date": "2026-06-08", "total": 480}
+    )
+    assert result["type"] is FlowResultType.ABORT
 
 
 async def test_edit_grant_duplicate(
     hass: HomeAssistant, mock_entry: MockConfigEntry
 ) -> None:
-    """Editing into an existing grant is rejected."""
+    """Editing a grant into another existing grant is rejected."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "edit_grant")
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"grant": "2026-06-08|480"}
-    )
-    result = await hass.config_entries.options.async_configure(
+    subentry_id = _subentry_id(mock_entry, "2026-06-08", 480)
+    result = await _start_edit(hass, mock_entry, subentry_id)
+    result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"date": "2022-12-08", "total": 400}
     )
     assert result["errors"] == {"base": "duplicate_grant"}
 
 
-async def test_remove_grants(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
-    """Several grants can be removed at once."""
+async def test_delete_grant(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
+    """Deleting a subentry (UI delete button) removes the grant."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "remove_grant")
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"grants": ["2022-12-08|400", "2027-01-15|300"]}
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    subentry_id = _subentry_id(mock_entry, "2022-12-08", 400)
+    assert hass.config_entries.async_remove_subentry(mock_entry, subentry_id)
     await hass.async_block_till_done()
-    assert [g["date"] for g in mock_entry.options[CONF_GRANTS]] == [
-        "2023-12-08",
-        "2025-06-08",
-        "2026-06-08",
-    ]
-    assert hass.states.get("sensor.rsu_tracker_unvested_rsus") is not None
-
-
-@pytest.mark.parametrize("step", ["edit_grant", "remove_grant"])
-async def test_no_grants_abort(
-    hass: HomeAssistant, mock_entry: MockConfigEntry, step: str
-) -> None:
-    """Edit and remove abort when there is no grant."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RSU Tracker",
-        data=dict(ENTRY_DATA),
-        options={CONF_GRANTS: []},
-    )
-    await _setup(hass, entry)
-    mock_entry = entry
-    result = await _open_options(hass, mock_entry, step)
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_grants"
-
-
-async def test_list_grants(
-    hass: HomeAssistant, mock_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
-) -> None:
-    """The list shows each grant with its status, then returns to the menu."""
-    freezer.move_to(
-        dt_util.as_utc(
-            datetime(2026, 11, 24, 12, tzinfo=dt_util.get_default_time_zone())
-        )
-    )
-    await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "list_grants")
-    assert result["type"] is FlowResultType.FORM
-    placeholders = result["description_placeholders"]
-    assert placeholders["count"] == "5"
-    assert "| 2022-12-08 | 400 | 15/16 · 25 |" in placeholders["grants"]
-    assert "| 2027-01-15 | 300 | — |" in placeholders["grants"]
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
-    assert result["type"] is FlowResultType.MENU
+    assert len(grants_of(mock_entry)) == 4
+    # Grant A (25 unvested RSUs) is gone: 929 - 25.
+    assert hass.states.get(UNVESTED_UNITS).state == "904"
 
 
 # --------------------------------------------------------------------------
@@ -227,25 +229,23 @@ async def test_settings(hass: HomeAssistant, mock_entry: MockConfigEntry) -> Non
     """Settings override the setup data and keep the grants."""
     await _setup(hass, mock_entry)
     hass.states.async_set("sensor.other_price", "50")
-    result = await _open_options(hass, mock_entry, "settings")
-    assert result["step_id"] == "settings"
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
+            **SETTINGS_INPUT,
             "price_entity": "sensor.other_price",
             "currency": "EUR",
-            "periods": 16,
-            "interval_months": 3,
             "schedule": "grant",
-            "vesting_day": 8,
-            "first_month": 3,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert mock_entry.options[CONF_SETTINGS]["currency"] == "EUR"
     assert mock_entry.options[CONF_SETTINGS]["schedule"] == "grant"
-    assert len(mock_entry.options[CONF_GRANTS]) == 5
+    assert len(grants_of(mock_entry)) == 5
     state = hass.states.get("sensor.rsu_tracker_unvested_value")
     assert state.attributes["unit_of_measurement"] == "EUR"
     assert state.attributes["price_entity"] == "sensor.other_price"
@@ -254,20 +254,11 @@ async def test_settings(hass: HomeAssistant, mock_entry: MockConfigEntry) -> Non
 async def test_settings_invalid_currency(
     hass: HomeAssistant, mock_entry: MockConfigEntry
 ) -> None:
-    """The settings step validates the currency too."""
+    """The settings step validates the currency."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "settings")
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {
-            "price_entity": PRICE_ENTITY,
-            "currency": "dollars",
-            "periods": 16,
-            "interval_months": 3,
-            "schedule": "calendar",
-            "vesting_day": 8,
-            "first_month": 3,
-        },
+        result["flow_id"], {**SETTINGS_INPUT, "currency": "dollars"}
     )
     assert result["errors"] == {"currency": "invalid_currency"}
 
@@ -278,18 +269,9 @@ async def test_settings_empty_currency_means_auto(
     """Clearing the currency goes back to automatic detection."""
     await _setup(hass, mock_entry)
     hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CHF"})
-    result = await _open_options(hass, mock_entry, "settings")
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {
-            "price_entity": PRICE_ENTITY,
-            "currency": "  ",
-            "periods": 16,
-            "interval_months": 3,
-            "schedule": "calendar",
-            "vesting_day": 8,
-            "first_month": 3,
-        },
+        result["flow_id"], {**SETTINGS_INPUT, "currency": "  "}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -303,17 +285,9 @@ async def test_settings_without_currency_field(
 ) -> None:
     """The currency field is optional."""
     await _setup(hass, mock_entry)
-    result = await _open_options(hass, mock_entry, "settings")
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {
-            "price_entity": PRICE_ENTITY,
-            "periods": 16,
-            "interval_months": 3,
-            "schedule": "calendar",
-            "vesting_day": 8,
-            "first_month": 3,
-        },
+        result["flow_id"], SETTINGS_INPUT
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert "currency" not in mock_entry.options[CONF_SETTINGS]

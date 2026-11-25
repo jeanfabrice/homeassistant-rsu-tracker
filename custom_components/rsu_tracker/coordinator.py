@@ -7,14 +7,15 @@ entry is reloaded).
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 import logging
-from typing import Any
+from types import MappingProxyType
+from typing import Any, Literal, overload
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import (
     Event,
@@ -50,6 +51,7 @@ from .const import (
     MIDNIGHT_HOUR,
     MIDNIGHT_MINUTE,
     MIDNIGHT_SECOND,
+    SUBENTRY_GRANT,
 )
 from .vesting import Grant, Plan, Summary, parse_price, summarize
 
@@ -100,18 +102,66 @@ def get_plan(settings: Mapping[str, Any]) -> Plan:
 
 
 def load_grants(options: Mapping[str, Any]) -> list[Grant]:
-    """Read the grants stored in the entry options."""
+    """Read grants stored in the options (legacy, used by the migration)."""
     return sorted(
         Grant(date.fromisoformat(item[ATTR_DATE]), int(item[ATTR_TOTAL]))
         for item in options.get(CONF_GRANTS, [])
     )
 
 
-def dump_grants(grants: Iterable[Grant]) -> list[dict[str, Any]]:
-    """Serialize grants for the entry options, sorted by date."""
-    return [
-        {ATTR_DATE: g.date.isoformat(), ATTR_TOTAL: g.total} for g in sorted(grants)
-    ]
+@overload
+def grants_from_entry(
+    entry: ConfigEntry, with_ids: Literal[False] = False
+) -> list[Grant]: ...
+@overload
+def grants_from_entry(
+    entry: ConfigEntry, with_ids: Literal[True]
+) -> list[tuple[str, Grant]]: ...
+def grants_from_entry(
+    entry: ConfigEntry, with_ids: bool = False
+) -> list[Grant] | list[tuple[str, Grant]]:
+    """Return the grants of an entry (its "grant" subentries), by date."""
+    items = sorted(
+        (
+            (
+                sub.subentry_id,
+                Grant(
+                    date.fromisoformat(sub.data[ATTR_DATE]), int(sub.data[ATTR_TOTAL])
+                ),
+            )
+            for sub in entry.subentries.values()
+            if sub.subentry_type == SUBENTRY_GRANT
+        ),
+        key=lambda item: item[1],
+    )
+    if with_ids:
+        return items
+    return [grant for _, grant in items]
+
+
+def grant_label(grant: Grant) -> str:
+    """Title of a grant subentry, shown in the integration page."""
+    return f"{grant.date.isoformat()} — {grant.total} RSU"
+
+
+def grant_subentry_data(grant: Grant) -> dict[str, Any]:
+    """Title, data and unique ID of a grant subentry."""
+    return {
+        "title": grant_label(grant),
+        "data": {ATTR_DATE: grant.date.isoformat(), ATTR_TOTAL: grant.total},
+        "unique_id": f"{grant.date.isoformat()}|{grant.total}",
+    }
+
+
+def new_grant_subentry(grant: Grant) -> ConfigSubentry:
+    """Build a new grant subentry (services, migration)."""
+    values = grant_subentry_data(grant)
+    return ConfigSubentry(
+        subentry_type=SUBENTRY_GRANT,
+        title=values["title"],
+        data=MappingProxyType(values["data"]),
+        unique_id=values["unique_id"],
+    )
 
 
 # --------------------------------------------------------------------------
@@ -135,7 +185,7 @@ class RsuTrackerCoordinator(DataUpdateCoordinator[RsuTrackerData]):
         )
         self.settings = get_settings(entry)
         self.plan = get_plan(self.settings)
-        self.grants = load_grants(entry.options)
+        self.grants = grants_from_entry(entry)
         self.price_entity: str = self.settings[CONF_PRICE_ENTITY]
 
     def compute(self) -> RsuTrackerData:

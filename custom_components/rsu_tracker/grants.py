@@ -52,32 +52,3 @@ def add_grant(grants: Iterable[Grant], grant: Grant) -> list[Grant]:
     if grant in current:
         raise GrantError("duplicate_grant")
     return sorted([*current, grant])
-
-
-def replace_grant(grants: Iterable[Grant], old: Grant, new: Grant) -> list[Grant]:
-    """Return the grants with ``old`` replaced by ``new``."""
-    current = list(grants)
-    if old not in current:
-        raise GrantError("grant_not_found")
-    current.remove(old)
-    return add_grant(current, new)
-
-
-def remove_grant(grants: Iterable[Grant], grant: Grant) -> list[Grant]:
-    """Return the grants without ``grant`` (one occurrence)."""
-    current = list(grants)
-    if grant not in current:
-        raise GrantError("grant_not_found")
-    current.remove(grant)
-    return current
-
-
-def grant_key(grant: Grant) -> str:
-    """Stable identifier of a grant for selectors: ``YYYY-MM-DD|total``."""
-    return f"{grant.date.isoformat()}|{grant.total}"
-
-
-def grant_from_key(key: str) -> Grant:
-    """Inverse of :func:`grant_key`."""
-    raw_date, _, raw_total = key.partition("|")
-    return parse_grant(raw_date, raw_total)

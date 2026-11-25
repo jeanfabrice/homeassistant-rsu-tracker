@@ -87,16 +87,20 @@ value = number_of_RSUs * price
 3. Plan parameters: `periods` (default: 16), `interval_months` (default: 3).
 4. Day of month and first month of the year to start with the interval (default: March 8th)
 
+### Grants (config subentries)
+
+Each grant is a **config subentry** of type `grant` (Home Assistant 2025.4+), so Home Assistant lists them natively on the integration page:
+
+- add a grant (date, number of RSUs): subentry flow `user` step;
+- edit a grant: subentry `reconfigure` step;
+- delete a grant: native subentry deletion;
+- list existing grants: native subentry list, titled `YYYY-MM-DD — N RSU`.
+
+Subentry data is `{date, total}`, unique ID `YYYY-MM-DD|total`. Any subentry change fires the update listener, which reloads the entry. Grants formerly stored in the options (`grants` key, entry minor version < 4) are migrated to subentries. No personal data may ever appear in the repository.
+
 ### Options (options flow)
 
-Grant management from the UI:
-
-- add a grant (date, number of RSUs);
-- edit a grant;
-- delete a grant;
-- list existing grants.
-
-Grants are stored in the **options of the config entry**. No personal data may ever appear in the repository.
+A single form with the settings: price sensor, optional forced currency, plan parameters. No grant management here.
 
 Validate input: strictly positive integer total, valid date, no exact duplicate (same date and same total).
 
@@ -112,7 +116,9 @@ A "RSU Tracker" device grouping:
 | RSUs at next vesting (count) | `sensor` | `RSU` |
 | Next vesting date | `sensor` | `date` |
 
-Each value sensor exposes the price used as an attribute. Use `state_class: measurement` on the numeric sensors.
+Each value sensor exposes the price used as an attribute. Use `state_class: measurement` on the RSU count sensors and `state_class: total` on the monetary sensors (Home Assistant rejects `measurement` for the `monetary` device class).
+
+Icons are MDI icons declared in `icons.json` (entity translation keys and services), not in Python.
 
 ### Updates
 
@@ -120,7 +126,7 @@ No network polling. Recompute:
 
 - on every state change of the price sensor (`async_track_state_change_event`);
 - every day shortly after midnight, Home Assistant local time (`async_track_time_change`), so elapsed quarters advance;
-- whenever the options change (grants added, edited, removed);
+- whenever a grant subentry is added, edited or removed, or the options change;
 - at startup.
 
 The calculation logic must live in a module with **no Home Assistant dependency** (`vesting.py`) so it can be unit tested.
@@ -138,11 +144,16 @@ Declare the services in `services.yaml` with descriptions and translations.
 custom_components/rsu_tracker/
   __init__.py
   manifest.json        # config_flow: true, iot_class: calculated, version, documentation, issue_tracker, codeowners
-  config_flow.py
+  config_flow.py       # setup flow, grant subentry flow, options (settings) flow
   const.py
+  coordinator.py       # recompute, settings, grants read from subentries
+  grants.py            # grant input validation, no Home Assistant dependency
   vesting.py           # pure logic, no Home Assistant dependency
   sensor.py
+  services.py
   services.yaml
+  icons.json           # MDI icons of entities and services
+  brand/icon.png       # integration icon (required by HACS)
   strings.json
   translations/fr.json
   translations/en.json
@@ -191,7 +202,7 @@ Edge cases to cover:
 
 ### Integration
 
-Use `pytest-homeassistant-custom-component` to test the config flow, the options flow, entity creation, updates when the price changes, and the services.
+Use `pytest-homeassistant-custom-component` to test the config flow, the grant subentry flows, the options flow, the migrations, entity creation, updates when the price changes, and the services.
 
 ## Verification with the user's real data
 

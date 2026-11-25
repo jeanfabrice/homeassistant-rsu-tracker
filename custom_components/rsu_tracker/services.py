@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -14,13 +12,12 @@ from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_DATE,
     ATTR_TOTAL,
-    CONF_GRANTS,
     DOMAIN,
     SERVICE_ADD_GRANT,
     SERVICE_REMOVE_GRANT,
 )
-from .coordinator import dump_grants, load_grants
-from .grants import GrantError, add_grant, parse_grant, remove_grant
+from .coordinator import grants_from_entry, new_grant_subentry
+from .grants import GrantError, add_grant, parse_grant
 from .vesting import Grant
 
 SERVICE_SCHEMA = vol.Schema(
@@ -43,23 +40,17 @@ def _get_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
     return entry
 
 
-def _update(
-    hass: HomeAssistant,
-    call: ServiceCall,
-    change: Callable[[list[Grant], Grant], list[Grant]],
-) -> None:
+def _parse_call(hass: HomeAssistant, call: ServiceCall) -> tuple[ConfigEntry, Grant]:
     entry = _get_entry(hass, call.data[ATTR_CONFIG_ENTRY_ID])
     try:
         grant = parse_grant(call.data[ATTR_DATE], call.data[ATTR_TOTAL])
-        grants = change(load_grants(entry.options), grant)
     except GrantError as err:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key=err.key
-        ) from err
-    # The update listener reloads the entry, which recomputes the sensors.
-    hass.config_entries.async_update_entry(
-        entry, options={**entry.options, CONF_GRANTS: dump_grants(grants)}
-    )
+        raise _error(err.key) from err
+    return entry, grant
+
+
+def _error(key: str) -> ServiceValidationError:
+    return ServiceValidationError(translation_domain=DOMAIN, translation_key=key)
 
 
 @callback
@@ -67,10 +58,21 @@ def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration services."""
 
     async def _add(call: ServiceCall) -> None:
-        _update(hass, call, add_grant)
+        entry, grant = _parse_call(hass, call)
+        try:
+            add_grant(grants_from_entry(entry), grant)
+        except GrantError as err:
+            raise _error(err.key) from err
+        # Subentry changes fire the update listener, which reloads the entry.
+        hass.config_entries.async_add_subentry(entry, new_grant_subentry(grant))
 
     async def _remove(call: ServiceCall) -> None:
-        _update(hass, call, remove_grant)
+        entry, grant = _parse_call(hass, call)
+        for subentry_id, existing in grants_from_entry(entry, with_ids=True):
+            if existing == grant:
+                hass.config_entries.async_remove_subentry(entry, subentry_id)
+                return
+        raise _error("grant_not_found")
 
     hass.services.async_register(DOMAIN, SERVICE_ADD_GRANT, _add, SERVICE_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_REMOVE_GRANT, _remove, SERVICE_SCHEMA)

@@ -28,7 +28,11 @@ CONF_FIRST_MONTH: Final = "first_month"
 # Removed settings, only used by migrations.
 LEGACY_CONF_PRECISION: Final = "precision"
 
-# Options.
+# Grants are config subentries of this type.
+SUBENTRY_GRANT: Final = "grant"
+
+# Options. CONF_GRANTS is the legacy storage of grants (before subentries),
+# only read by the migration.
 CONF_GRANTS: Final = "grants"
 CONF_SETTINGS: Final = "settings"
 

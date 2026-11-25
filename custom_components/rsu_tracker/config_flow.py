@@ -7,14 +7,16 @@ from typing import Any
 
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlow,
+    SubentryFlowResult,
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
-from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import (
@@ -22,7 +24,6 @@ from .const import (
     ATTR_TOTAL,
     CONF_CURRENCY,
     CONF_FIRST_MONTH,
-    CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
@@ -32,26 +33,16 @@ from .const import (
     DEFAULT_NAME,
     DEFAULTS,
     DOMAIN,
+    SUBENTRY_GRANT,
 )
 from .coordinator import (
-    dump_grants,
-    get_plan,
     get_settings,
-    load_grants,
+    grant_subentry_data,
+    grants_from_entry,
     valid_currency,
 )
-from .grants import (
-    GrantError,
-    add_grant,
-    grant_from_key,
-    grant_key,
-    parse_grant,
-    remove_grant,
-    replace_grant,
-)
-from .vesting import SCHEDULE_MODES, Grant, grant_status
-
-CONF_GRANT = "grant"
+from .grants import GrantError, add_grant, parse_grant
+from .vesting import SCHEDULE_MODES, Grant
 
 
 def _number(minimum: int, maximum: int) -> selector.NumberSelector:
@@ -107,21 +98,11 @@ def _normalize(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str,
     return data, errors
 
 
-def _grant_schema(grant: Grant | None = None) -> vol.Schema:
-    date_key = (
-        vol.Required(ATTR_DATE, default=grant.date.isoformat())
-        if grant
-        else vol.Required(ATTR_DATE)
-    )
-    total_key = (
-        vol.Required(ATTR_TOTAL, default=grant.total)
-        if grant
-        else vol.Required(ATTR_TOTAL)
-    )
+def _grant_schema() -> vol.Schema:
     return vol.Schema(
         {
-            date_key: selector.DateSelector(),
-            total_key: selector.NumberSelector(
+            vol.Required(ATTR_DATE): selector.DateSelector(),
+            vol.Required(ATTR_TOTAL): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=1, step=1, mode=selector.NumberSelectorMode.BOX
                 )
@@ -130,22 +111,11 @@ def _grant_schema(grant: Grant | None = None) -> vol.Schema:
     )
 
 
-def _grant_label(grant: Grant) -> str:
-    return f"{grant.date.isoformat()} — {grant.total} RSU"
-
-
-def _grant_options(grants: list[Grant]) -> list[selector.SelectOptionDict]:
-    return [
-        selector.SelectOptionDict(value=grant_key(g), label=_grant_label(g))
-        for g in grants
-    ]
-
-
 class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the setup flow."""
 
     VERSION = 1
-    MINOR_VERSION = 3
+    MINOR_VERSION = 4
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -156,6 +126,14 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> RsuTrackerOptionsFlow:
         """Return the options flow."""
         return RsuTrackerOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Grants are subentries of the instance."""
+        return {SUBENTRY_GRANT: GrantSubentryFlow}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -188,9 +166,7 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             data, _ = _normalize(user_input)
             title = str(self._data.pop(CONF_NAME, DEFAULT_NAME)).strip() or DEFAULT_NAME
-            return self.async_create_entry(
-                title=title, data={**self._data, **data}, options={CONF_GRANTS: []}
-            )
+            return self.async_create_entry(title=title, data={**self._data, **data})
 
         return self.async_show_form(
             step_id="plan",
@@ -200,154 +176,71 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class RsuTrackerOptionsFlow(OptionsFlow):
-    """Manage grants and settings."""
+class GrantSubentryFlow(ConfigSubentryFlow):
+    """Add or edit a grant (a subentry of the instance)."""
 
-    def __init__(self) -> None:
-        """Initialize the options flow."""
-        self._editing: Grant | None = None
+    def _other_grants(self, exclude: str | None = None) -> list[Grant]:
+        entry = self._get_entry()
+        return [
+            grant
+            for subentry_id, grant in grants_from_entry(entry, with_ids=True)
+            if subentry_id != exclude
+        ]
 
-    @property
-    def _grants(self) -> list[Grant]:
-        return load_grants(self.config_entry.options)
+    def _validate(
+        self, user_input: dict[str, Any], exclude: str | None = None
+    ) -> tuple[Grant | None, dict[str, str]]:
+        try:
+            grant = parse_grant(user_input[ATTR_DATE], user_input[ATTR_TOTAL])
+            add_grant(self._other_grants(exclude), grant)
+        except GrantError as err:
+            return None, {"base": err.key}
+        return grant, {}
 
-    def _save(
-        self, grants: list[Grant] | None = None, **changes: Any
-    ) -> ConfigFlowResult:
-        options = dict(self.config_entry.options)
-        if grants is not None:
-            options[CONF_GRANTS] = dump_grants(grants)
-        options.update(changes)
-        return self.async_create_entry(data=options)
-
-    async def async_step_init(
+    async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Show the main menu."""
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=[
-                "add_grant",
-                "edit_grant",
-                "remove_grant",
-                "list_grants",
-                "settings",
-            ],
-        )
-
-    async def async_step_add_grant(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    ) -> SubentryFlowResult:
         """Add a grant."""
+        if self._get_entry().state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="entry_not_loaded")
         errors: dict[str, str] = {}
         if user_input is not None:
-            try:
-                grant = parse_grant(user_input[ATTR_DATE], user_input[ATTR_TOTAL])
-                return self._save(add_grant(self._grants, grant))
-            except GrantError as err:
-                errors["base"] = err.key
+            grant, errors = self._validate(user_input)
+            if grant is not None:
+                return self.async_create_entry(**grant_subentry_data(grant))
         return self.async_show_form(
-            step_id="add_grant",
+            step_id="user",
             data_schema=self.add_suggested_values_to_schema(
                 _grant_schema(), user_input or {}
             ),
             errors=errors,
         )
 
-    async def async_step_edit_grant(
+    async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Pick the grant to edit."""
-        grants = self._grants
-        if not grants:
-            return self.async_abort(reason="no_grants")
-        if user_input is not None:
-            self._editing = grant_from_key(user_input[CONF_GRANT])
-            return await self.async_step_edit_grant_details()
-        return self.async_show_form(
-            step_id="edit_grant",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_GRANT): selector.SelectSelector(
-                        selector.SelectSelectorConfig(options=_grant_options(grants))
-                    )
-                }
-            ),
-        )
-
-    async def async_step_edit_grant_details(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Edit the date and total of the selected grant."""
-        assert self._editing is not None
+    ) -> SubentryFlowResult:
+        """Edit the date or total of a grant."""
+        subentry = self._get_reconfigure_subentry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            try:
-                new = parse_grant(user_input[ATTR_DATE], user_input[ATTR_TOTAL])
-                return self._save(replace_grant(self._grants, self._editing, new))
-            except GrantError as err:
-                errors["base"] = err.key
+            grant, errors = self._validate(user_input, exclude=subentry.subentry_id)
+            if grant is not None:
+                return self.async_update_and_abort(
+                    self._get_entry(), subentry, **grant_subentry_data(grant)
+                )
+        current = {**subentry.data, **(user_input or {})}
         return self.async_show_form(
-            step_id="edit_grant_details",
-            data_schema=_grant_schema(self._editing),
-            description_placeholders={"grant": _grant_label(self._editing)},
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(_grant_schema(), current),
+            description_placeholders={"grant": subentry.title},
             errors=errors,
         )
 
-    async def async_step_remove_grant(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Remove one or more grants."""
-        grants = self._grants
-        if not grants:
-            return self.async_abort(reason="no_grants")
-        if user_input is not None:
-            for key in user_input.get(CONF_GRANTS, []):
-                try:
-                    grants = remove_grant(grants, grant_from_key(key))
-                except GrantError:
-                    continue
-            return self._save(grants)
-        return self.async_show_form(
-            step_id="remove_grant",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_GRANTS): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=_grant_options(grants),
-                            multiple=True,
-                            mode=selector.SelectSelectorMode.LIST,
-                        )
-                    )
-                }
-            ),
-        )
 
-    async def async_step_list_grants(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """List the grants and their status today, then go back to the menu."""
-        if user_input is not None:
-            return await self.async_step_init()
+class RsuTrackerOptionsFlow(OptionsFlow):
+    """Change the settings (grants are managed as subentries)."""
 
-        plan = get_plan(get_settings(self.config_entry))
-        today = dt_util.now().date()
-        lines = []
-        for grant in self._grants:
-            status = grant_status(grant, today, plan)
-            if status is None:
-                detail = "—"
-            else:
-                detail = f"{status.elapsed}/{plan.periods} · {status.unvested}"
-            lines.append(f"| {grant.date.isoformat()} | {grant.total} | {detail} |")
-        rows = "\n".join(lines) if lines else "| — | | |"
-        return self.async_show_form(
-            step_id="list_grants",
-            data_schema=vol.Schema({}),
-            description_placeholders={"grants": rows, "count": str(len(lines))},
-        )
-
-    async def async_step_settings(
+    async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Change the price sensor, forced currency and plan."""
@@ -355,7 +248,9 @@ class RsuTrackerOptionsFlow(OptionsFlow):
         if user_input is not None:
             data, errors = _normalize(user_input)
             if not errors:
-                return self._save(**{CONF_SETTINGS: data})
+                return self.async_create_entry(
+                    data={**self.config_entry.options, CONF_SETTINGS: data}
+                )
 
         schema = vol.Schema(
             {
@@ -373,7 +268,7 @@ class RsuTrackerOptionsFlow(OptionsFlow):
             if value is not None
         }
         return self.async_show_form(
-            step_id="settings",
+            step_id="init",
             data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
         )
