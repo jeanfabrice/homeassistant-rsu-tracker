@@ -1,6 +1,6 @@
 [project]
 name = "homeassistant-rsu-tracker"
-version = "0.2.0"
+version = "0.3.0"
 description = "Home Assistant custom integration tracking the value of RSUs"
 requires-python = ">=3.13"
 

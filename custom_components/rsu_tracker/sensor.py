@@ -18,7 +18,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_PRECISION, DEFAULT_NAME, DOMAIN, UNIT_RSU
+from .const import DEFAULT_NAME, DOMAIN, UNIT_RSU
 from .coordinator import RsuTrackerConfigEntry, RsuTrackerCoordinator, RsuTrackerData
 from .vesting import compute_value, to_number
 
@@ -51,6 +51,9 @@ SENSORS: tuple[RsuSensorDescription, ...] = (
         # Home Assistant only accepts the "total" state class for monetary
         # sensors ("measurement" is rejected with a warning).
         state_class=SensorStateClass.TOTAL,
+        # The state is the exact value; only the display is rounded to the
+        # unit by default. Users change it in the entity settings.
+        suggested_display_precision=0,
         units_fn=lambda data: data.summary.unvested,
         is_value=True,
     ),
@@ -59,6 +62,7 @@ SENSORS: tuple[RsuSensorDescription, ...] = (
         translation_key="next_vesting_value",
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
+        suggested_display_precision=0,
         units_fn=_next_units,
         is_value=True,
     ),
@@ -118,9 +122,6 @@ class RsuSensor(CoordinatorEntity[RsuTrackerCoordinator], SensorEntity):
             model="RSU vesting calculator",
             entry_type=DeviceEntryType.SERVICE,
         )
-        self._precision = int(coordinator.settings[CONF_PRECISION])
-        if description.is_value:
-            self._attr_suggested_display_precision = self._precision
 
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -150,7 +151,7 @@ class RsuSensor(CoordinatorEntity[RsuTrackerCoordinator], SensorEntity):
             return units
         if units is None or data.price is None:
             return None
-        return to_number(compute_value(units, data.price, self._precision))
+        return to_number(compute_value(units, data.price))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

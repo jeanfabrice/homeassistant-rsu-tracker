@@ -12,7 +12,6 @@ from custom_components.rsu_tracker.const import (
     CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
-    CONF_PRECISION,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE,
     CONF_VESTING_DAY,
@@ -32,7 +31,6 @@ FICTIONAL_GRANTS = [
 
 ENTRY_DATA = {
     CONF_PRICE_ENTITY: PRICE_ENTITY,
-    CONF_PRECISION: 0,
     CONF_PERIODS: 16,
     CONF_INTERVAL_MONTHS: 3,
     CONF_SCHEDULE: "calendar",
@@ -55,7 +53,7 @@ def mock_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=2,
+        minor_version=3,
         data=dict(ENTRY_DATA),
         options={CONF_GRANTS: [dict(g) for g in FICTIONAL_GRANTS]},
     )

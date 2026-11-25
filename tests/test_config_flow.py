@@ -50,7 +50,6 @@ async def test_user_flow(hass: HomeAssistant) -> None:
         {
             "name": "My RSUs",
             "price_entity": PRICE_ENTITY,
-            "precision": 0.0,
         },
     )
     assert result["type"] is FlowResultType.FORM
@@ -235,7 +234,6 @@ async def test_settings(hass: HomeAssistant, mock_entry: MockConfigEntry) -> Non
         {
             "price_entity": "sensor.other_price",
             "currency": "EUR",
-            "precision": 2,
             "periods": 16,
             "interval_months": 3,
             "schedule": "grant",
@@ -264,7 +262,6 @@ async def test_settings_invalid_currency(
         {
             "price_entity": PRICE_ENTITY,
             "currency": "dollars",
-            "precision": 0,
             "periods": 16,
             "interval_months": 3,
             "schedule": "calendar",
@@ -287,7 +284,6 @@ async def test_settings_empty_currency_means_auto(
         {
             "price_entity": PRICE_ENTITY,
             "currency": "  ",
-            "precision": 0,
             "periods": 16,
             "interval_months": 3,
             "schedule": "calendar",
@@ -312,7 +308,6 @@ async def test_settings_without_currency_field(
         result["flow_id"],
         {
             "price_entity": PRICE_ENTITY,
-            "precision": 0,
             "periods": 16,
             "interval_months": 3,
             "schedule": "calendar",

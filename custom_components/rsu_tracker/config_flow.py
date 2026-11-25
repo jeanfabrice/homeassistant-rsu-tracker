@@ -25,7 +25,6 @@ from .const import (
     CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
-    CONF_PRECISION,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE,
     CONF_SETTINGS,
@@ -68,7 +67,6 @@ def _price_schema() -> dict[vol.Marker, Any]:
         vol.Required(CONF_PRICE_ENTITY): selector.EntitySelector(
             selector.EntitySelectorConfig(domain="sensor")
         ),
-        vol.Required(CONF_PRECISION): _number(0, 4),
     }
 
 
@@ -93,7 +91,6 @@ def _normalize(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str,
     data = dict(user_input)
     errors: dict[str, str] = {}
     for key in (
-        CONF_PRECISION,
         CONF_PERIODS,
         CONF_INTERVAL_MONTHS,
         CONF_VESTING_DAY,
@@ -148,7 +145,7 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the setup flow."""
 
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -163,7 +160,7 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Step 1: name, price sensor, value decimals."""
+        """Step 1: name and price sensor."""
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = _normalize(user_input)
@@ -353,7 +350,7 @@ class RsuTrackerOptionsFlow(OptionsFlow):
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the price sensor, precision, forced currency and plan."""
+        """Change the price sensor, forced currency and plan."""
         errors: dict[str, str] = {}
         if user_input is not None:
             data, errors = _normalize(user_input)

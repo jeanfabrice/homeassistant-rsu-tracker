@@ -75,7 +75,7 @@ value = number_of_RSUs * price
 
 - The price is read from **an existing sensor** chosen by the user during setup (an entity in the `sensor` domain, for example `sensor.yahoofinance_msft`).
 - If the price is `unknown`, `unavailable`, non-numeric or ≤ 0, the value sensors become `unavailable`. Never display 0.
-- Value rounding: to the unit by default; add an option if useful.
+- Value rounding: the state is the **exact** value (no rounding, no integration setting). The value sensors set `suggested_display_precision: 0` so Home Assistant **displays** them rounded to the unit by default; users change the precision in the entity settings. Do not add a decimals option to the setup or options flows.
 - Currency: **not asked at setup**, it is detected. In order: a currency forced in the options settings (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). The currency is only the unit of the value sensors; it never changes the calculation.
 
 ## Integration requirements

@@ -31,8 +31,7 @@ Home Assistant configuration and restart.
 ### Setup
 
 1. **Share price sensor**: an existing `sensor` entity whose state is the share
-   price (for example a Yahoo Finance sensor), the instance name and the
-   number of decimals of the values (0 by default: rounded to the unit).
+   price (for example a Yahoo Finance sensor) and the instance name.
    The currency is not asked: see [Currency](#currency).
 2. **Vesting plan**:
 
@@ -61,7 +60,7 @@ Home Assistant configuration and restart.
 - **Edit a grant**;
 - **Remove grants** (several at once);
 - **List grants**, with their vested periods and unvested RSUs today;
-- **Settings**: price sensor, decimals, optional currency and plan parameters.
+- **Settings**: price sensor, optional currency and plan parameters.
 
 Totals must be strictly positive integers, and two grants cannot have the same
 date and total. Grants are stored in the options of the config entry, on your
@@ -92,6 +91,11 @@ All entities belong to one device named after the instance.
 | Unvested RSUs | `RSU` | `state_class: measurement` |
 | RSUs at next vesting | `RSU` | `state_class: measurement` |
 | Next vesting date | — | `date`; `unknown` when no grant is still vesting |
+
+The value sensors publish the **exact** value (RSUs × price) and are displayed
+rounded to the unit by default. To show decimals, open the entity settings in
+Home Assistant and change **Display precision**; the stored value, history and
+statistics are not affected.
 
 The value sensors use `state_class: total`: Home Assistant only accepts that
 state class for `monetary` sensors.
@@ -139,7 +143,7 @@ For a grant of `T` RSUs and a day `d`:
 - **Next vesting date**: the nearest next vesting date among grants still
   vesting. If grants vest on different dates, only the grants vesting on that
   nearest date count in "RSUs at next vesting".
-- **Values**: `RSUs × price`, rounded half up to the configured decimals.
+- **Values**: `RSUs × price`, exact (not rounded); only the display is rounded.
 - **Days that do not exist in a month**: the vesting date is the last day of
   that month. A grant on 31 August vests on 30 November, then 28 or
   29 February, then 31 May. The day never drifts.

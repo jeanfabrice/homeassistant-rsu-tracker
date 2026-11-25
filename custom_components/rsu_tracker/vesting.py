@@ -222,10 +222,16 @@ def parse_price(raw: object) -> Decimal | None:
     return price
 
 
-def compute_value(units: int, price: Decimal, precision: int = 0) -> Decimal:
-    """Return ``units * price`` rounded half up to ``precision`` decimals."""
-    exponent = Decimal(1).scaleb(-precision)
-    return (Decimal(units) * price).quantize(exponent, rounding=ROUND_HALF_UP)
+def compute_value(units: int, price: Decimal, precision: int | None = None) -> Decimal:
+    """Return ``units * price``.
+
+    The value is exact by default; the sensors publish it unrounded and only
+    suggest a display precision. With ``precision``, it is rounded half up.
+    """
+    value = Decimal(units) * price
+    if precision is None:
+        return value
+    return value.quantize(Decimal(1).scaleb(-precision), rounding=ROUND_HALF_UP)
 
 
 def to_number(value: Decimal) -> int | float:

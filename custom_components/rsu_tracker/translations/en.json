@@ -6,12 +6,10 @@
         "description": "Choose the sensor that provides the share price. The currency is taken from this sensor.",
         "data": {
           "name": "Name",
-          "price_entity": "Share price sensor",
-          "precision": "Value decimals"
+          "price_entity": "Share price sensor"
         },
         "data_description": {
-          "price_entity": "A sensor whose state is the current share price, for example a Yahoo Finance sensor.",
-          "precision": "Number of decimals of the value sensors (0 rounds to the unit)."
+          "price_entity": "A sensor whose state is the current share price, for example a Yahoo Finance sensor."
         }
       },
       "plan": {
@@ -82,7 +80,6 @@
         "data": {
           "price_entity": "Share price sensor",
           "currency": "Currency (optional)",
-          "precision": "Value decimals",
           "periods": "Number of vesting periods",
           "interval_months": "Months between two vestings",
           "schedule": "Vesting dates",

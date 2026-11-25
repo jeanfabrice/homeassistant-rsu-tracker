@@ -346,8 +346,9 @@ def test_valid_prices(raw, expected):
 
 
 def test_value_rounding():
-    assert compute_value(3, Decimal("10.505")) == Decimal("32")
-    assert compute_value(1, Decimal("10.5")) == Decimal("11")
+    assert compute_value(3, Decimal("10.505")) == Decimal("31.515")
+    assert compute_value(3, Decimal("10.505"), 0) == Decimal("32")
+    assert compute_value(1, Decimal("10.5"), 0) == Decimal("11")
     assert compute_value(3, Decimal("10.505"), 2) == Decimal("31.52")
     assert to_number(Decimal("74320")) == 74320
     assert isinstance(to_number(Decimal("74320")), int)

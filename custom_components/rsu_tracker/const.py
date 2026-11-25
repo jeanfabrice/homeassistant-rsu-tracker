@@ -19,12 +19,14 @@ DEFAULT_NAME: Final = "RSU Tracker"
 # CONF_CURRENCY is only set in the settings, to force a currency.
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_CURRENCY: Final = "currency"
-CONF_PRECISION: Final = "precision"
 CONF_PERIODS: Final = "periods"
 CONF_INTERVAL_MONTHS: Final = "interval_months"
 CONF_SCHEDULE: Final = "schedule"
 CONF_VESTING_DAY: Final = "vesting_day"
 CONF_FIRST_MONTH: Final = "first_month"
+
+# Removed settings, only used by migrations.
+LEGACY_CONF_PRECISION: Final = "precision"
 
 # Options.
 CONF_GRANTS: Final = "grants"
@@ -36,13 +38,11 @@ ATTR_TOTAL: Final = "total"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
 
 DEFAULT_CURRENCY: Final = "USD"
-DEFAULT_PRECISION: Final = 0
 DEFAULT_SCHEDULE: Final = SCHEDULE_CALENDAR
 
 # No default currency: it is detected (see coordinator.resolve_currency)
 # unless forced in the settings. DEFAULT_CURRENCY is the last fallback.
 DEFAULTS: Final[dict[str, object]] = {
-    CONF_PRECISION: DEFAULT_PRECISION,
     CONF_PERIODS: DEFAULT_PERIODS,
     CONF_INTERVAL_MONTHS: DEFAULT_INTERVAL_MONTHS,
     CONF_SCHEDULE: DEFAULT_SCHEDULE,

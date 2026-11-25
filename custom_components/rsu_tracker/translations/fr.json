@@ -6,12 +6,10 @@
         "description": "Choisissez le capteur qui fournit le cours de l'action. La devise est reprise de ce capteur.",
         "data": {
           "name": "Nom",
-          "price_entity": "Capteur du cours de l'action",
-          "precision": "Décimales des valeurs"
+          "price_entity": "Capteur du cours de l'action"
         },
         "data_description": {
-          "price_entity": "Un capteur dont l'état est le cours actuel de l'action, par exemple un capteur Yahoo Finance.",
-          "precision": "Nombre de décimales des capteurs de valeur (0 arrondit à l'unité)."
+          "price_entity": "Un capteur dont l'état est le cours actuel de l'action, par exemple un capteur Yahoo Finance."
         }
       },
       "plan": {
@@ -82,7 +80,6 @@
         "data": {
           "price_entity": "Capteur du cours de l'action",
           "currency": "Devise (facultatif)",
-          "precision": "Décimales des valeurs",
           "periods": "Nombre de périodes d'acquisition",
           "interval_months": "Mois entre deux acquisitions",
           "schedule": "Dates d'acquisition",

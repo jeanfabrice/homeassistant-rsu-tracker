@@ -127,7 +127,8 @@ async def test_price_change_updates_values(
     await hass.async_block_till_done()
     hass.states.async_set(PRICE_ENTITY, "100.5", USD)
     await hass.async_block_till_done()
-    assert hass.states.get(UNVESTED_VALUE).state == "93365"  # 929 * 100.5 = 93364.5
+    # The state is exact; only the display is rounded.
+    assert hass.states.get(UNVESTED_VALUE).state == "93364.5"
     assert hass.states.get(NEXT_VALUE).state == "10854"
     assert hass.states.get(UNVESTED_VALUE).attributes["price"] == 100.5
 
@@ -173,7 +174,7 @@ async def test_no_active_grant(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=2,
+        minor_version=3,
         data=dict(ENTRY_DATA),
         options={CONF_GRANTS: []},
     )
@@ -238,7 +239,7 @@ async def test_forced_currency(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=2,
+        minor_version=3,
         data=dict(ENTRY_DATA),
         options={CONF_GRANTS: [], "settings": {**ENTRY_DATA, "currency": "JPY"}},
     )
@@ -254,11 +255,45 @@ async def test_migrate_drops_setup_currency(hass: HomeAssistant) -> None:
         title="RSU Tracker",
         version=1,
         minor_version=1,
-        data={**ENTRY_DATA, "currency": "USD"},
+        data={**ENTRY_DATA, "currency": "USD", "precision": 2},
         options={CONF_GRANTS: []},
     )
     hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CAD"})
     await _setup(hass, entry)
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
     assert "currency" not in entry.data
+    assert "precision" not in entry.data
     assert hass.states.get(UNVESTED_VALUE).attributes["unit_of_measurement"] == "CAD"
+
+
+async def test_migrate_drops_precision(hass: HomeAssistant) -> None:
+    """The removed "value decimals" setting is dropped, grants are kept."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RSU Tracker",
+        version=1,
+        minor_version=2,
+        data={**ENTRY_DATA, "precision": 0},
+        options={
+            CONF_GRANTS: [{"date": "2026-06-08", "total": 480}],
+            "settings": {**ENTRY_DATA, "precision": 2, "currency": "EUR"},
+        },
+    )
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    await _setup(hass, entry)
+    assert entry.minor_version == 3
+    assert "precision" not in entry.data
+    assert "precision" not in entry.options["settings"]
+    assert entry.options["settings"]["currency"] == "EUR"
+    assert entry.options[CONF_GRANTS] == [{"date": "2026-06-08", "total": 480}]
+
+
+async def test_display_precision_suggested(
+    hass: HomeAssistant,
+    setup_reference: MockConfigEntry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Value sensors suggest a display precision of 0 to Home Assistant."""
+    for entity_id in (UNVESTED_VALUE, NEXT_VALUE):
+        options = entity_registry.async_get(entity_id).options
+        assert options["sensor"]["suggested_display_precision"] == 0
