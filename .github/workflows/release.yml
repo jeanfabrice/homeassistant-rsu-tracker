@@ -1,0 +1,48 @@
+name: Release
+
+# Pushing a tag vX.Y.Z creates the GitHub release that HACS offers, only if
+# the tagged manifest.json has the same version (see scripts/release.py).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches manifest.json
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          manifest="custom_components/rsu_tracker/manifest.json"
+          version="$(jq -r .version "$manifest")"
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "::error file=${manifest}::Tag ${TAG} does not match manifest.json version ${version}. Delete the tag, or tag a commit with the right version (scripts/release.py)."
+            exit 1
+          fi
+          case "${version}" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          flags=(--verify-tag --title "${TAG}" --generate-notes)
+          if [ "${PRERELEASE}" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "${TAG}" "${flags[@]}"

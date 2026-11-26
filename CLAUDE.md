@@ -168,7 +168,8 @@ custom_components/rsu_tracker/
 hacs.json
 README.md              # HACS installation, configuration, calculation rules, limitations
 tests/
-.github/workflows/     # hassfest, HACS validation, tests
+.github/workflows/     # hassfest, HACS validation, tests, release
+scripts/release.py     # sets the manifest version, commits and tags; pushes nothing
 CLAUDE.md
 ```
 
@@ -231,4 +232,5 @@ The user will check **locally and without committing anything** that their real 
 3. Services, translations, README, GitHub workflows.
 4. Publish or push nothing without an explicit request. Make small, coherent commits.
 5. Until the first public release, do not write migration code (`async_migrate_entry`, `MINOR_VERSION` bumps) for changes to the stored data: the user deletes and recreates their local instance instead. From the first release on, every change to the stored data needs a migration and its test.
-6. At each step, say what was tested and what was not. Testing in a real Home Assistant is not possible from this machine: say so clearly and list what the user must verify at home.
+6. Versioning: `manifest.json` is the only version source (`pyproject.toml` only holds pytest and ruff settings). HACS installs the content of the GitHub release tag, so the tag must point to a commit whose `manifest.json` has the same version: prepare releases with `scripts/release.py`, never bump the manifest after tagging. The Release workflow only checks the match and creates the release; it never pushes to `main`.
+7. At each step, say what was tested and what was not. Testing in a real Home Assistant is not possible from this machine: say so clearly and list what the user must verify at home.

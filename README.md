@@ -336,4 +336,13 @@ uv pip install -p .venv pytest-homeassistant-custom-component ruff
 
 Tests use fictional data only. `pyproject.toml` only holds the pytest and ruff settings.
 
-The integration version is the `version` field of `custom_components/rsu_tracker/manifest.json`. HACS offers GitHub releases: publish each release with a tag matching it (`v1.2.3` for `1.2.3`). Without any release, HACS installs the default branch and shows the commit hash.
+### Releases
+
+The integration version is the `version` field of `custom_components/rsu_tracker/manifest.json`. HACS offers GitHub releases and installs the content of the release tag, so the tagged `manifest.json` must carry the same version (`v1.2.3` for `1.2.3`). Without any release, HACS installs the default branch and shows the commit hash.
+
+```bash
+python3 scripts/release.py 1.2.3     # sets the manifest version, commits, tags v1.2.3; pushes nothing
+git push origin main v1.2.3          # starts the Release workflow
+```
+
+The Release workflow (`.github/workflows/release.yml`) checks that the tag matches the tagged `manifest.json` and creates the GitHub release with generated notes (a pre-release for `-alphaN`, `-betaN` or `-rcN`). On a mismatch it fails and creates no release; HACS ignores a tag without a release. Delete the tag (`git push --delete origin vX.Y.Z` and `git tag -d vX.Y.Z`), fix the manifest and tag again, or tag the next version.
