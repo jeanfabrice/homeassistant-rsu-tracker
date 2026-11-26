@@ -342,11 +342,38 @@ unvested count drops to **821**.
 ## Checking your own grants locally
 
 `scripts/check_local.py` runs the calculation without Home Assistant. Put your
-grants in `local/grants.json` (the `local/` folder is ignored by git) and run:
+grants in `local/grants.json` (the `local/` folder is ignored by git):
+
+```json
+{
+  "grants": [
+    {"date": "YYYY-MM-DD", "total": 123},
+    {"date": "YYYY-MM-DD", "total": 456}
+  ],
+  "periods": 16,
+  "interval_months": 3
+}
+```
+
+| Key | Required | Content |
+|---|---|---|
+| `grants` | yes | One item per grant |
+| `grants[].date` | yes | **Grant date**, ISO format `YYYY-MM-DD` |
+| `grants[].total` | yes | **Total number of RSUs as granted**, an integer |
+| `periods` | no (16) | Number of vesting periods |
+| `interval_months` | no (3) | Months between two vestings |
+
+Then run:
 
 ```bash
 python3 scripts/check_local.py --date 2026-11-24 --price 80.00
 ```
+
+The file defaults to `local/grants.json` (pass another path as the first
+argument), `--date` defaults to today and `--price` is optional (without it,
+only RSU counts are shown). The script prints, for each grant, the elapsed
+periods, the unvested RSUs, the next vesting date and the RSUs vesting then,
+followed by the totals.
 
 Do not commit that file or paste its figures in an issue.
 
