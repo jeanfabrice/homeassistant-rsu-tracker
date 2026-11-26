@@ -11,7 +11,6 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
-    OptionsFlow,
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_NAME
@@ -28,7 +27,6 @@ from .const import (
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE,
-    CONF_SETTINGS,
     CONF_VESTING_DAY,
     DEFAULT_NAME,
     DEFAULTS,
@@ -115,17 +113,11 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the setup flow."""
 
     VERSION = 1
-    MINOR_VERSION = 4
+    MINOR_VERSION = 5
 
     def __init__(self) -> None:
         """Initialize the flow."""
         self._data: dict[str, Any] = {}
-
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> RsuTrackerOptionsFlow:
-        """Return the options flow."""
-        return RsuTrackerOptionsFlow()
 
     @classmethod
     @callback
@@ -173,6 +165,38 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 vol.Schema(_plan_schema()), DEFAULTS
             ),
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the price sensor, forced currency and plan."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data, errors = _normalize(user_input)
+            if not errors:
+                if data.get(CONF_CURRENCY) is None:
+                    data.pop(CONF_CURRENCY, None)
+                # The update listener reloads the entry.
+                return self.async_update_and_abort(entry, data=data)
+
+        schema = vol.Schema(
+            {
+                **_price_schema(),
+                vol.Optional(CONF_CURRENCY): selector.TextSelector(),
+                **_plan_schema(),
+            }
+        )
+        suggested = {
+            key: value
+            for key, value in {**get_settings(entry), **(user_input or {})}.items()
+            if value is not None
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
         )
 
 
@@ -233,42 +257,5 @@ class GrantSubentryFlow(ConfigSubentryFlow):
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(_grant_schema(), current),
             description_placeholders={"grant": subentry.title},
-            errors=errors,
-        )
-
-
-class RsuTrackerOptionsFlow(OptionsFlow):
-    """Change the settings (grants are managed as subentries)."""
-
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Change the price sensor, forced currency and plan."""
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            data, errors = _normalize(user_input)
-            if not errors:
-                return self.async_create_entry(
-                    data={**self.config_entry.options, CONF_SETTINGS: data}
-                )
-
-        schema = vol.Schema(
-            {
-                **_price_schema(),
-                vol.Optional(CONF_CURRENCY): selector.TextSelector(),
-                **_plan_schema(),
-            }
-        )
-        suggested = {
-            key: value
-            for key, value in {
-                **get_settings(self.config_entry),
-                **(user_input or {}),
-            }.items()
-            if value is not None
-        }
-        return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
         )

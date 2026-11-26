@@ -75,8 +75,8 @@ value = number_of_RSUs * price
 
 - The price is read from **an existing sensor** chosen by the user during setup (an entity in the `sensor` domain, for example `sensor.yahoofinance_msft`).
 - If the price is `unknown`, `unavailable`, non-numeric or ≤ 0, the value sensors become `unavailable`. Never display 0.
-- Value rounding: the state is the **exact** value (no rounding, no integration setting). The value sensors set `suggested_display_precision: 0` so Home Assistant **displays** them rounded to the unit by default; users change the precision in the entity settings. Do not add a decimals option to the setup or options flows.
-- Currency: **not asked at setup**, it is detected. In order: a currency forced in the options settings (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). The currency is only the unit of the value sensors; it never changes the calculation.
+- Value rounding: the state is the **exact** value (no rounding, no integration setting). The value sensors set `suggested_display_precision: 0` so Home Assistant **displays** them rounded to the unit by default; users change the precision in the entity settings. Do not add a decimals option to the setup or reconfigure flows.
+- Currency: **not asked at setup**, it is detected. In order: a currency forced with the reconfigure flow (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). The currency is only the unit of the value sensors; it never changes the calculation.
 
 ## Integration requirements
 
@@ -98,9 +98,9 @@ Each grant is a **config subentry** of type `grant` (Home Assistant 2025.4+), so
 
 Subentry data is `{date, total}`, unique ID `YYYY-MM-DD|total`. Any subentry change fires the update listener, which reloads the entry. Grants formerly stored in the options (`grants` key, entry minor version < 4) are migrated to subentries. No personal data may ever appear in the repository.
 
-### Options (options flow)
+### Settings (reconfigure flow)
 
-A single form with the settings: price sensor, optional forced currency, plan parameters. No grant management here.
+Settings are changed with the config flow's `reconfigure` step (price sensor, optional forced currency, plan parameters), which updates the entry data. There is no options flow. Settings formerly stored in the options (`settings` key, entry minor version < 5) are migrated into the data.
 
 Validate input: strictly positive integer total, valid date, no exact duplicate (same date and same total).
 
@@ -126,7 +126,7 @@ No network polling. Recompute:
 
 - on every state change of the price sensor (`async_track_state_change_event`);
 - every day shortly after midnight, Home Assistant local time (`async_track_time_change`), so elapsed quarters advance;
-- whenever a grant subentry is added, edited or removed, or the options change;
+- whenever a grant subentry is added, edited or removed, or the entry is reconfigured;
 - at startup.
 
 The calculation logic must live in a module with **no Home Assistant dependency** (`vesting.py`) so it can be unit tested.
@@ -144,7 +144,7 @@ Declare the services in `services.yaml` with descriptions and translations.
 custom_components/rsu_tracker/
   __init__.py
   manifest.json        # config_flow: true, iot_class: calculated, version, documentation, issue_tracker, codeowners
-  config_flow.py       # setup flow, grant subentry flow, options (settings) flow
+  config_flow.py       # setup and reconfigure flows, grant subentry flow
   const.py
   coordinator.py       # recompute, settings, grants read from subentries
   grants.py            # grant input validation, no Home Assistant dependency
@@ -202,7 +202,7 @@ Edge cases to cover:
 
 ### Integration
 
-Use `pytest-homeassistant-custom-component` to test the config flow, the grant subentry flows, the options flow, the migrations, entity creation, updates when the price changes, and the services.
+Use `pytest-homeassistant-custom-component` to test the config flow, the grant subentry flows, the reconfigure flow, the migrations, entity creation, updates when the price changes, and the services.
 
 ## Verification with the user's real data
 
@@ -218,7 +218,7 @@ The user will check **locally and without committing anything** that their real 
 ## Working method
 
 1. Set up the repository layout and `vesting.py` with its unit tests. Make them pass.
-2. Config flow, options flow, sensors.
+2. Config flow, grant subentry flow, reconfigure flow, sensors.
 3. Services, translations, README, GitHub workflows.
 4. Publish or push nothing without an explicit request. Make small, coherent commits.
 5. At each step, say what was tested and what was not. Testing in a real Home Assistant is not possible from this machine: say so clearly and list what the user must verify at home.

@@ -15,8 +15,8 @@ from .vesting import (
 DOMAIN: Final = "rsu_tracker"
 DEFAULT_NAME: Final = "RSU Tracker"
 
-# Settings (config entry data, overridable from the options "settings" step).
-# CONF_CURRENCY is only set in the settings, to force a currency.
+# Settings, stored in the config entry data (setup and reconfigure flows).
+# CONF_CURRENCY is optional: only set to force a currency.
 CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_CURRENCY: Final = "currency"
 CONF_PERIODS: Final = "periods"
@@ -34,6 +34,8 @@ SUBENTRY_GRANT: Final = "grant"
 # Options. CONF_GRANTS is the legacy storage of grants (before subentries),
 # only read by the migration.
 CONF_GRANTS: Final = "grants"
+# Legacy: settings overrides stored in the options before the reconfigure
+# flow; only read by the migration.
 CONF_SETTINGS: Final = "settings"
 
 # Grant fields (options, services).

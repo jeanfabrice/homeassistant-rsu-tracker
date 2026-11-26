@@ -29,7 +29,34 @@
           "vesting_day": "Fixed calendar only. On shorter months, the last day of the month is used.",
           "first_month": "Fixed calendar only. With 3 months and March, vesting happens in March, June, September and December."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure",
+        "data": {
+          "price_entity": "Share price sensor",
+          "currency": "Currency (optional)",
+          "periods": "Number of vesting periods",
+          "interval_months": "Months between two vestings",
+          "schedule": "Vesting dates",
+          "vesting_day": "Vesting day of the month",
+          "first_month": "First vesting month of the year"
+        },
+        "data_description": {
+          "currency": "Leave empty to use the unit of the price sensor, or else the Home Assistant currency. Otherwise an ISO 4217 code, for example USD.",
+          "periods": "16 for quarterly vesting over 4 years.",
+          "interval_months": "3 for quarterly vesting.",
+          "schedule": "Fixed calendar: all grants vest on the same dates. Grant anniversaries: each grant vests every interval after its own date.",
+          "vesting_day": "Fixed calendar only. On shorter months, the last day of the month is used.",
+          "first_month": "Fixed calendar only. With 3 months and March, vesting happens in March, June, September and December."
+        },
+        "description": "Change the price sensor, the currency and the vesting plan. Grants are managed on the integration page."
       }
+    },
+    "error": {
+      "invalid_currency": "Invalid ISO 4217 currency code."
+    },
+    "abort": {
+      "reconfigure_successful": "Configuration updated."
     }
   },
   "config_subentries": {
@@ -64,28 +91,6 @@
       "abort": {
         "entry_not_loaded": "The RSU Tracker entry must be loaded to add grants."
       }
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Settings",
-        "data": {
-          "price_entity": "Share price sensor",
-          "currency": "Currency (optional)",
-          "periods": "Number of vesting periods",
-          "interval_months": "Months between two vestings",
-          "schedule": "Vesting dates",
-          "vesting_day": "Vesting day of the month",
-          "first_month": "First vesting month of the year"
-        },
-        "data_description": {
-          "currency": "Leave empty to use the unit of the price sensor, or else the Home Assistant currency. Otherwise an ISO 4217 code, for example USD."
-        }
-      }
-    },
-    "error": {
-      "invalid_currency": "Invalid ISO 4217 currency code."
     }
   },
   "selector": {

@@ -70,15 +70,15 @@ subentries automatically when Home Assistant starts.
 
 ### Settings
 
-**Configure** on the instance changes the price sensor, the optional currency
-and the plan parameters.
+**⋮ → Reconfigure** on the instance changes the price sensor, the optional
+currency and the plan parameters. Grants are kept.
 
 ### Currency
 
 The currency is the unit of the value sensors; it does not change the
 calculation. It is detected, in this order:
 
-1. the currency forced in **Configure** (optional; leave it empty
+1. the currency forced with **Reconfigure** (optional; leave it empty
    for automatic detection);
 2. the unit of the price sensor (`unit_of_measurement`, for example `USD` on a
    Yahoo Finance sensor);
@@ -114,7 +114,7 @@ The value sensors are **unavailable** (never 0) when the price is `unknown`,
 `unavailable`, not a number, or ≤ 0.
 
 The data is recomputed when the price sensor changes, every day just after
-midnight (local time), when the options change and at startup. There is no
+midnight (local time), when grants or settings change and at startup. There is no
 polling.
 
 ### Services

@@ -85,6 +85,17 @@ async def async_migrate_entry(
                 hass.config_entries.async_add_subentry(entry, new_grant_subentry(grant))
         options = {k: v for k, v in entry.options.items() if k != CONF_GRANTS}
         hass.config_entries.async_update_entry(entry, options=options, minor_version=4)
+    if entry.minor_version < 5:
+        # 1.4 -> 1.5: settings move from the options to the data, edited by the
+        # reconfigure flow. A cleared currency (None) means automatic.
+        overrides = entry.options.get(CONF_SETTINGS, {})
+        data = {**entry.data, **overrides}
+        if data.get(CONF_CURRENCY) is None:
+            data.pop(CONF_CURRENCY, None)
+        options = {k: v for k, v in entry.options.items() if k != CONF_SETTINGS}
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=5
+        )
     return True
 
 

@@ -29,7 +29,34 @@
           "vesting_day": "Calendrier fixe uniquement. Les mois plus courts utilisent leur dernier jour.",
           "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer",
+        "data": {
+          "price_entity": "Capteur du cours de l'action",
+          "currency": "Devise (facultatif)",
+          "periods": "Nombre de périodes d'acquisition",
+          "interval_months": "Mois entre deux acquisitions",
+          "schedule": "Dates d'acquisition",
+          "vesting_day": "Jour d'acquisition dans le mois",
+          "first_month": "Premier mois d'acquisition de l'année"
+        },
+        "data_description": {
+          "currency": "Laissez vide pour utiliser l'unité du capteur de cours, ou à défaut la devise de Home Assistant. Sinon, un code ISO 4217, par exemple USD.",
+          "periods": "16 pour une acquisition trimestrielle sur 4 ans.",
+          "interval_months": "3 pour une acquisition trimestrielle.",
+          "schedule": "Calendrier fixe : toutes les attributions sont acquises aux mêmes dates. Anniversaires d'attribution : chaque attribution est acquise à intervalle régulier à partir de sa propre date.",
+          "vesting_day": "Calendrier fixe uniquement. Les mois plus courts utilisent leur dernier jour.",
+          "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
+        },
+        "description": "Modifiez le capteur de cours, la devise et le plan d'acquisition. Les attributions se gèrent sur la page de l'intégration."
       }
+    },
+    "error": {
+      "invalid_currency": "Code de devise ISO 4217 invalide."
+    },
+    "abort": {
+      "reconfigure_successful": "Configuration mise à jour."
     }
   },
   "config_subentries": {
@@ -64,28 +91,6 @@
       "abort": {
         "entry_not_loaded": "L'entrée RSU Tracker doit être chargée pour ajouter des attributions."
       }
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Paramètres",
-        "data": {
-          "price_entity": "Capteur du cours de l'action",
-          "currency": "Devise (facultatif)",
-          "periods": "Nombre de périodes d'acquisition",
-          "interval_months": "Mois entre deux acquisitions",
-          "schedule": "Dates d'acquisition",
-          "vesting_day": "Jour d'acquisition dans le mois",
-          "first_month": "Premier mois d'acquisition de l'année"
-        },
-        "data_description": {
-          "currency": "Laissez vide pour utiliser l'unité du capteur de cours, ou à défaut la devise de Home Assistant. Sinon, un code ISO 4217, par exemple USD."
-        }
-      }
-    },
-    "error": {
-      "invalid_currency": "Code de devise ISO 4217 invalide."
     }
   },
   "selector": {

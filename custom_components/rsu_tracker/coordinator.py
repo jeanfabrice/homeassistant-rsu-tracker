@@ -43,7 +43,6 @@ from .const import (
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE,
-    CONF_SETTINGS,
     CONF_VESTING_DAY,
     DEFAULT_CURRENCY,
     DEFAULTS,
@@ -76,8 +75,8 @@ class RsuTrackerData:
 
 
 def get_settings(entry: ConfigEntry) -> dict[str, Any]:
-    """Return the effective settings: defaults, setup data, then overrides."""
-    return {**DEFAULTS, **entry.data, **entry.options.get(CONF_SETTINGS, {})}
+    """Return the effective settings: defaults, then the entry data."""
+    return {**DEFAULTS, **entry.data}
 
 
 def valid_currency(value: object) -> str | None:

@@ -8,7 +8,7 @@ from homeassistant.data_entry_flow import FlowResultType, InvalidData
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.rsu_tracker.const import CONF_SETTINGS, DOMAIN
+from custom_components.rsu_tracker.const import DOMAIN
 
 from .conftest import ENTRY_DATA, PRICE_ENTITY, grants_of
 
@@ -88,7 +88,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["data"] == ENTRY_DATA
     await hass.async_block_till_done()
     entry = result["result"]
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
     assert entry.subentries == {}
     assert len(hass.states.async_entity_ids("sensor")) == 5
 
@@ -221,73 +221,81 @@ async def test_delete_grant(hass: HomeAssistant, mock_entry: MockConfigEntry) ->
 
 
 # --------------------------------------------------------------------------
-# Options flow: settings
+# Reconfigure flow: settings
 # --------------------------------------------------------------------------
 
 
-async def test_settings(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
-    """Settings override the setup data and keep the grants."""
+async def _reconfigure(hass: HomeAssistant, entry: MockConfigEntry, user_input):
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+
+
+async def test_no_options_flow(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """Settings are changed by reconfiguring, not by an options flow."""
+    await _setup(hass, mock_entry)
+    assert not mock_entry.supports_options
+
+
+async def test_reconfigure(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
+    """Reconfiguring updates the data, keeps the grants and reloads."""
     await _setup(hass, mock_entry)
     hass.states.async_set("sensor.other_price", "50")
-    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "init"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
+    result = await _reconfigure(
+        hass,
+        mock_entry,
         {
             **SETTINGS_INPUT,
             "price_entity": "sensor.other_price",
-            "currency": "EUR",
+            "currency": "eur",
             "schedule": "grant",
         },
     )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
-    assert mock_entry.options[CONF_SETTINGS]["currency"] == "EUR"
-    assert mock_entry.options[CONF_SETTINGS]["schedule"] == "grant"
+    assert mock_entry.data["currency"] == "EUR"
+    assert mock_entry.data["schedule"] == "grant"
+    assert mock_entry.data["price_entity"] == "sensor.other_price"
     assert len(grants_of(mock_entry)) == 5
     state = hass.states.get("sensor.rsu_tracker_unvested_value")
     assert state.attributes["unit_of_measurement"] == "EUR"
     assert state.attributes["price_entity"] == "sensor.other_price"
+    assert state.attributes["price"] == 50
+    units = int(hass.states.get(UNVESTED_UNITS).state)
+    assert float(state.state) == units * 50
 
 
-async def test_settings_invalid_currency(
+async def test_reconfigure_invalid_currency(
     hass: HomeAssistant, mock_entry: MockConfigEntry
 ) -> None:
-    """The settings step validates the currency."""
+    """The reconfigure step validates the currency."""
     await _setup(hass, mock_entry)
-    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**SETTINGS_INPUT, "currency": "dollars"}
+    result = await _reconfigure(
+        hass, mock_entry, {**SETTINGS_INPUT, "currency": "dollars"}
     )
+    assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"currency": "invalid_currency"}
 
 
-async def test_settings_empty_currency_means_auto(
-    hass: HomeAssistant, mock_entry: MockConfigEntry
+@pytest.mark.parametrize("currency", [{}, {"currency": "  "}], ids=["absent", "blank"])
+async def test_reconfigure_currency_auto(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, currency
 ) -> None:
-    """Clearing the currency goes back to automatic detection."""
-    await _setup(hass, mock_entry)
-    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CHF"})
-    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**SETTINGS_INPUT, "currency": "  "}
+    """An empty currency removes a forced currency: detection applies again."""
+    mock_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_entry, data={**mock_entry.data, "currency": "JPY"}
     )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CHF"})
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
     await hass.async_block_till_done()
-    assert mock_entry.options[CONF_SETTINGS]["currency"] is None
+    result = await _reconfigure(hass, mock_entry, {**SETTINGS_INPUT, **currency})
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    assert "currency" not in mock_entry.data
     state = hass.states.get("sensor.rsu_tracker_unvested_value")
     assert state.attributes["unit_of_measurement"] == "CHF"
-
-
-async def test_settings_without_currency_field(
-    hass: HomeAssistant, mock_entry: MockConfigEntry
-) -> None:
-    """The currency field is optional."""
-    await _setup(hass, mock_entry)
-    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], SETTINGS_INPUT
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert "currency" not in mock_entry.options[CONF_SETTINGS]
