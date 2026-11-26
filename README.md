@@ -64,18 +64,12 @@ Home Assistant configuration and restart.
    |---|---|---|
    | Number of vesting periods | 16 | A grant vests `1/periods` of its total each period |
    | Months between two vestings | 3 | Quarterly vesting |
-   | Vesting dates | Fixed calendar | See below |
-   | Vesting day of the month | 8 | Fixed calendar only |
-   | First vesting month of the year | 3 (March) | Fixed calendar only |
 
-   - **Fixed calendar**: all grants vest on the same dates: the vesting day of
-     the first month, then every interval (with the defaults: 8 March, June,
-     September and December). A grant's first vesting is the first scheduled
-     date **strictly after** its grant date.
-   - **Grant anniversaries**: each grant vests every interval after its own
-     date (a grant on 15 January vests on 15 April, 15 July…).
-
-   For a grant dated on a scheduled date, both modes give the same result.
+   Each grant vests on its own anniversaries: every interval after its grant
+   date, on the same day of the month. A grant dated 8 June with 3 months
+   vests on 8 September, 8 December, 8 March, 8 June… and a grant dated
+   15 January on 15 April, 15 July… When the day does not exist in a month
+   (29, 30, 31), the last day of that month is used.
 
 ### What the price sensor must provide
 
@@ -285,8 +279,9 @@ For a grant of `T` RSUs and a day `d`:
 
 - **Elapsed periods `q`**: the number of the grant's vesting dates that are
   on or before `d`, capped at `periods`. A period counts as vested **on the
-  vesting day itself**, from midnight. For a grant dated on a scheduled date
-  this equals:
+  vesting day itself**, from midnight. The vesting dates are the grant date
+  plus `k × interval_months` months (`k` = 1 … `periods`). When the grant day
+  exists in every month (1 to 28), this equals:
 
   ```
   months = (d.year - g.year) * 12 + (d.month - g.month) - (1 if d.day < g.day else 0)

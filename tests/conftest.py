@@ -8,12 +8,9 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.rsu_tracker.const import (
-    CONF_FIRST_MONTH,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
-    CONF_SCHEDULE,
-    CONF_VESTING_DAY,
     DOMAIN,
 )
 
@@ -32,9 +29,6 @@ ENTRY_DATA = {
     CONF_PRICE_ENTITY: PRICE_ENTITY,
     CONF_PERIODS: 16,
     CONF_INTERVAL_MONTHS: 3,
-    CONF_SCHEDULE: "calendar",
-    CONF_VESTING_DAY: 8,
-    CONF_FIRST_MONTH: 3,
 }
 
 

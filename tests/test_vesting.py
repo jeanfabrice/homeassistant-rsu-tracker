@@ -8,8 +8,6 @@ from decimal import Decimal
 import pytest
 
 from custom_components.rsu_tracker.vesting import (
-    SCHEDULE_CALENDAR,
-    SCHEDULE_GRANT,
     Grant,
     Plan,
     compute_value,
@@ -25,7 +23,6 @@ from custom_components.rsu_tracker.vesting import (
 
 REF = date(2026, 11, 24)
 PLAN = Plan()
-GRANT_PLAN = Plan(schedule=SCHEDULE_GRANT)
 
 A = Grant(date(2022, 12, 8), 400)
 B = Grant(date(2023, 12, 8), 350)
@@ -34,9 +31,11 @@ D = Grant(date(2026, 6, 8), 480)
 E = Grant(date(2027, 1, 15), 300)
 GRANTS = [A, B, C, D, E]
 
-BOTH_MODES = pytest.mark.parametrize(
-    "plan", [PLAN, GRANT_PLAN], ids=["calendar", "grant"]
-)
+
+@pytest.fixture
+def plan() -> Plan:
+    """The default plan: 16 periods, 3 months."""
+    return PLAN
 
 
 def reference_q(grant_date: date, today: date, periods: int, interval: int) -> int:
@@ -54,7 +53,6 @@ def reference_q(grant_date: date, today: date, periods: int, interval: int) -> i
 # --------------------------------------------------------------------------
 
 
-@BOTH_MODES
 @pytest.mark.parametrize(
     ("grant", "q", "unvested", "after", "next_units"),
     [
@@ -75,12 +73,10 @@ def test_reference_table(plan, grant, q, unvested, after, next_units):
     assert status.next_date == date(2026, 12, 8)
 
 
-@BOTH_MODES
 def test_future_grant_ignored(plan):
     assert grant_status(E, REF, plan) is None
 
 
-@BOTH_MODES
 def test_reference_summary(plan):
     summary = summarize(GRANTS, REF, plan)
     assert summary.unvested == 929
@@ -96,7 +92,6 @@ def test_reference_values():
     assert compute_value(summary.next_units, price) == Decimal("8640")
 
 
-@BOTH_MODES
 def test_after_vesting(plan):
     summary = summarize(GRANTS, date(2026, 12, 8), plan)
     assert summary.unvested == 821
@@ -110,7 +105,6 @@ def test_after_vesting(plan):
 # --------------------------------------------------------------------------
 
 
-@BOTH_MODES
 def test_day_before_and_vesting_day(plan):
     before = grant_status(A, date(2026, 12, 7), plan)
     assert before.elapsed == 15
@@ -122,7 +116,6 @@ def test_day_before_and_vesting_day(plan):
     assert on_day.next_date is None
 
 
-@BOTH_MODES
 def test_grant_dated_today(plan):
     grant = Grant(REF, 160)
     status = grant_status(grant, REF, plan)
@@ -131,13 +124,28 @@ def test_grant_dated_today(plan):
     assert status.next_units == 10
 
 
-def test_grant_dated_today_off_schedule_next_date():
+def test_grant_dated_today_next_date():
     grant = Grant(REF, 160)
-    assert grant_status(grant, REF, PLAN).next_date == date(2026, 12, 8)
-    assert grant_status(grant, REF, GRANT_PLAN).next_date == date(2027, 2, 24)
+    assert grant_status(grant, REF, PLAN).next_date == date(2027, 2, 24)
 
 
-@BOTH_MODES
+def test_vesting_dates_follow_grant_anniversaries():
+    # A grant dated 8 June vests on 8 September, 8 December, 8 March, 8 June...
+    assert vesting_dates(date(2025, 6, 8), Plan(periods=5)) == [
+        date(2025, 9, 8),
+        date(2025, 12, 8),
+        date(2026, 3, 8),
+        date(2026, 6, 8),
+        date(2026, 9, 8),
+    ]
+    # Any grant day: the grant date itself is not a vesting date.
+    assert vesting_dates(E.date, Plan(periods=2)) == [
+        date(2027, 4, 15),
+        date(2027, 7, 15),
+    ]
+    assert vesting_dates(A.date, PLAN)[-1] == date(2026, 12, 8)
+
+
 def test_fully_vested_grant(plan):
     summary = summarize([Grant(date(2020, 3, 8), 400)], REF, plan)
     assert summary.unvested == 0
@@ -145,7 +153,6 @@ def test_fully_vested_grant(plan):
     assert summary.next_date is None
 
 
-@BOTH_MODES
 def test_empty_grant_list(plan):
     summary = summarize([], REF, plan)
     assert summary.unvested == 0
@@ -159,7 +166,6 @@ def test_only_future_grants():
     assert summary == summarize([], REF, PLAN)
 
 
-@BOTH_MODES
 def test_year_rollover(plan):
     grant = Grant(date(2025, 12, 8), 160)
     assert elapsed_periods(grant.date, date(2026, 3, 7), plan) == 0
@@ -201,8 +207,8 @@ def test_year_rollover(plan):
     ],
     ids=["31st", "30th-leap", "29th"],
 )
-def test_short_months_grant_mode(grant_day, expected):
-    plan = Plan(periods=4, schedule=SCHEDULE_GRANT)
+def test_short_months(grant_day, expected):
+    plan = Plan(periods=4)
     dates = vesting_dates(grant_day, plan)
     assert dates == expected
     for vest in dates:
@@ -210,33 +216,9 @@ def test_short_months_grant_mode(grant_day, expected):
         assert elapsed_periods(grant_day, vest - timedelta(days=1), plan) == q - 1
 
 
-def test_short_months_calendar_mode():
-    plan = Plan(periods=4, vesting_day=31, first_month=2)
-    dates = vesting_dates(date(2025, 12, 1), plan)
-    assert dates == [
-        date(2026, 2, 28),
-        date(2026, 5, 31),
-        date(2026, 8, 31),
-        date(2026, 11, 30),
-    ]
-
-
-def test_calendar_grant_off_schedule():
-    # Granted between two vesting dates: the first vesting is the next
-    # scheduled date strictly after the grant.
-    assert vesting_dates(E.date, Plan(periods=2)) == [
-        date(2027, 3, 8),
-        date(2027, 6, 8),
-    ]
-    # Granted on a vesting date: that date does not count as a vesting.
-    assert vesting_dates(date(2027, 3, 8), Plan(periods=1)) == [date(2027, 6, 8)]
-    # Granted a day before a vesting date: vests the next day.
-    assert vesting_dates(date(2027, 3, 7), Plan(periods=1)) == [date(2027, 3, 8)]
-
-
 def test_different_next_dates_only_nearest_counts():
     grants = [Grant(date(2026, 6, 8), 160), Grant(date(2026, 7, 20), 320)]
-    summary = summarize(grants, REF, GRANT_PLAN)
+    summary = summarize(grants, REF, PLAN)
     assert summary.next_date == date(2026, 12, 8)
     assert summary.next_units == 10
     assert summary.unvested == 150 + 300
@@ -254,7 +236,7 @@ def test_different_next_dates_only_nearest_counts():
 def test_non_standard_plans(
     periods, interval, today, q, unvested, next_units, next_date
 ):
-    plan = Plan(periods=periods, interval_months=interval, schedule=SCHEDULE_GRANT)
+    plan = Plan(periods=periods, interval_months=interval)
     status = grant_status(A, today, plan)
     assert status.elapsed == q
     assert status.unvested == unvested
@@ -262,29 +244,15 @@ def test_non_standard_plans(
     assert status.next_date == next_date
 
 
-def test_calendar_plan_interval_not_dividing_year():
-    plan = Plan(periods=3, interval_months=5, vesting_day=1, first_month=1)
-    # Absolute schedule: month index 0 (Jan of year 0) every 5 months.
-    dates = vesting_dates(date(2026, 1, 1), plan)
-    assert [(d - date(2026, 1, 1)).days > 0 for d in dates] == [True] * 3
-    months = [d.year * 12 + d.month - 1 for d in dates]
-    assert all(m % 5 == 0 for m in months)
-    assert months == sorted(months)
-    assert months[1] - months[0] == 5
-
-
 @pytest.mark.parametrize(
-    "plan", [Plan(), GRANT_PLAN, Plan(periods=8, interval_months=6)]
+    "plan", [Plan(), Plan(periods=8, interval_months=6), Plan(interval_months=1)]
 )
 def test_matches_reference_formula(plan):
-    """For grants on a scheduled date, q follows the reference formula."""
-    start = date(2020, 3, 8)
-    grants = vesting_dates(
-        start, Plan(periods=24, interval_months=plan.interval_months)
-    )
+    """For grant days that exist in every month, q follows the reference formula."""
+    grants = [date(2020, 3, 8), date(2021, 1, 15), date(2022, 7, 28), date(2023, 2, 1)]
     day = date(2020, 1, 1)
     while day < date(2031, 1, 1):
-        for g in grants[::5]:
+        for g in grants:
             if g <= day:
                 expected = reference_q(g, day, plan.periods, plan.interval_months)
                 assert elapsed_periods(g, day, plan) == expected, (g, day)
@@ -361,13 +329,7 @@ def test_plan_validation():
         Plan(periods=0)
     with pytest.raises(ValueError):
         Plan(interval_months=0)
-    with pytest.raises(ValueError):
-        Plan(schedule="weekly")
-    with pytest.raises(ValueError):
-        Plan(vesting_day=32)
-    with pytest.raises(ValueError):
-        Plan(first_month=13)
-    assert Plan().schedule == SCHEDULE_CALENDAR
+    assert Plan() == Plan(periods=16, interval_months=3)
 
 
 def test_parse_rate():

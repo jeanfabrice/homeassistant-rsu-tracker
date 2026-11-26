@@ -23,15 +23,12 @@ from .const import (
     ATTR_DATE,
     ATTR_TOTAL,
     CONF_CURRENCY,
-    CONF_FIRST_MONTH,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
     CONF_RATE_ENTITY,
     CONF_RATE_INVERT,
-    CONF_SCHEDULE,
     CONF_TARGET_CURRENCY,
-    CONF_VESTING_DAY,
     DEFAULT_NAME,
     DEFAULTS,
     DOMAIN,
@@ -44,7 +41,7 @@ from .coordinator import (
     valid_currency,
 )
 from .grants import GrantError, add_grant, parse_grant
-from .vesting import SCHEDULE_MODES, Grant
+from .vesting import Grant
 
 SECTION_CONVERSION = "conversion"
 CONVERSION_KEYS = (CONF_TARGET_CURRENCY, CONF_RATE_ENTITY, CONF_RATE_INVERT)
@@ -70,15 +67,6 @@ def _plan_schema() -> dict[vol.Marker, Any]:
     return {
         vol.Required(CONF_PERIODS): _number(1, 400),
         vol.Required(CONF_INTERVAL_MONTHS): _number(1, 120),
-        vol.Required(CONF_SCHEDULE): selector.SelectSelector(
-            selector.SelectSelectorConfig(
-                options=list(SCHEDULE_MODES),
-                translation_key=CONF_SCHEDULE,
-                mode=selector.SelectSelectorMode.LIST,
-            )
-        ),
-        vol.Required(CONF_VESTING_DAY): _number(1, 31),
-        vol.Required(CONF_FIRST_MONTH): _number(1, 12),
     }
 
 
@@ -86,12 +74,7 @@ def _normalize(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str,
     """Coerce numbers to int and validate the currency."""
     data = dict(user_input)
     errors: dict[str, str] = {}
-    for key in (
-        CONF_PERIODS,
-        CONF_INTERVAL_MONTHS,
-        CONF_VESTING_DAY,
-        CONF_FIRST_MONTH,
-    ):
+    for key in (CONF_PERIODS, CONF_INTERVAL_MONTHS):
         if key in data:
             data[key] = int(data[key])
     for key in (CONF_CURRENCY, CONF_TARGET_CURRENCY):

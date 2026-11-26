@@ -4,13 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from .vesting import (
-    DEFAULT_FIRST_MONTH,
-    DEFAULT_INTERVAL_MONTHS,
-    DEFAULT_PERIODS,
-    DEFAULT_VESTING_DAY,
-    SCHEDULE_CALENDAR,
-)
+from .vesting import DEFAULT_INTERVAL_MONTHS, DEFAULT_PERIODS
 
 DOMAIN: Final = "rsu_tracker"
 DEFAULT_NAME: Final = "RSU Tracker"
@@ -21,9 +15,6 @@ CONF_PRICE_ENTITY: Final = "price_entity"
 CONF_CURRENCY: Final = "currency"
 CONF_PERIODS: Final = "periods"
 CONF_INTERVAL_MONTHS: Final = "interval_months"
-CONF_SCHEDULE: Final = "schedule"
-CONF_VESTING_DAY: Final = "vesting_day"
-CONF_FIRST_MONTH: Final = "first_month"
 
 # Optional currency conversion (reconfigure flow). When CONF_TARGET_CURRENCY
 # is set and differs from the price currency, values are multiplied by the
@@ -44,16 +35,12 @@ ATTR_TOTAL: Final = "total"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
 
 DEFAULT_CURRENCY: Final = "USD"
-DEFAULT_SCHEDULE: Final = SCHEDULE_CALENDAR
 
 # No default currency: it is detected (see coordinator.resolve_currency)
 # unless forced in the settings. DEFAULT_CURRENCY is the last fallback.
 DEFAULTS: Final[dict[str, object]] = {
     CONF_PERIODS: DEFAULT_PERIODS,
     CONF_INTERVAL_MONTHS: DEFAULT_INTERVAL_MONTHS,
-    CONF_SCHEDULE: DEFAULT_SCHEDULE,
-    CONF_VESTING_DAY: DEFAULT_VESTING_DAY,
-    CONF_FIRST_MONTH: DEFAULT_FIRST_MONTH,
 }
 
 SERVICE_ADD_GRANT: Final = "add_grant"

@@ -5,10 +5,7 @@ Put your grants in ``local/grants.json`` (ignored by git), for example::
     {
       "grants": [{"date": "YYYY-MM-DD", "total": 123}],
       "periods": 16,
-      "interval_months": 3,
-      "schedule": "calendar",
-      "vesting_day": 8,
-      "first_month": 3
+      "interval_months": 3
     }
 
 Then run::
@@ -50,17 +47,7 @@ def main() -> None:
     v = _load_vesting()
     config = json.loads(Path(args.file).read_text())
     plan = v.Plan(
-        **{
-            key: config[key]
-            for key in (
-                "periods",
-                "interval_months",
-                "schedule",
-                "vesting_day",
-                "first_month",
-            )
-            if key in config
-        }
+        **{key: config[key] for key in ("periods", "interval_months") if key in config}
     )
     grants = [
         v.Grant(date.fromisoformat(g["date"]), int(g["total"]))

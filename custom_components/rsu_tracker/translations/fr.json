@@ -14,20 +14,14 @@
       },
       "plan": {
         "title": "Plan d'acquisition",
-        "description": "Chaque attribution acquiert 1/périodes de son total à chaque intervalle, autant de fois qu'il y a de périodes.",
+        "description": "Chaque attribution acquiert 1/périodes de son total à chaque intervalle après sa date d'attribution, le même jour du mois, autant de fois qu'il y a de périodes. Une attribution du 8 juin avec 3 mois est acquise le 8 septembre, le 8 décembre, le 8 mars, etc.",
         "data": {
           "periods": "Nombre de périodes d'acquisition",
-          "interval_months": "Mois entre deux acquisitions",
-          "schedule": "Dates d'acquisition",
-          "vesting_day": "Jour d'acquisition dans le mois",
-          "first_month": "Premier mois d'acquisition de l'année"
+          "interval_months": "Mois entre deux acquisitions"
         },
         "data_description": {
           "periods": "16 pour une acquisition trimestrielle sur 4 ans.",
-          "interval_months": "3 pour une acquisition trimestrielle.",
-          "schedule": "Calendrier fixe : toutes les attributions sont acquises aux mêmes dates. Anniversaires d'attribution : chaque attribution est acquise à intervalle régulier à partir de sa propre date.",
-          "vesting_day": "Calendrier fixe uniquement. Les mois plus courts utilisent leur dernier jour.",
-          "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
+          "interval_months": "3 pour une acquisition trimestrielle. Les mois plus courts utilisent leur dernier jour."
         }
       },
       "reconfigure": {
@@ -36,18 +30,12 @@
           "price_entity": "Capteur du cours de l'action",
           "currency": "Devise (facultatif)",
           "periods": "Nombre de périodes d'acquisition",
-          "interval_months": "Mois entre deux acquisitions",
-          "schedule": "Dates d'acquisition",
-          "vesting_day": "Jour d'acquisition dans le mois",
-          "first_month": "Premier mois d'acquisition de l'année"
+          "interval_months": "Mois entre deux acquisitions"
         },
         "data_description": {
           "currency": "Laissez vide pour utiliser l'unité du capteur de cours, ou à défaut la devise de Home Assistant. Sinon, un code ISO 4217, par exemple USD.",
           "periods": "16 pour une acquisition trimestrielle sur 4 ans.",
-          "interval_months": "3 pour une acquisition trimestrielle.",
-          "schedule": "Calendrier fixe : toutes les attributions sont acquises aux mêmes dates. Anniversaires d'attribution : chaque attribution est acquise à intervalle régulier à partir de sa propre date.",
-          "vesting_day": "Calendrier fixe uniquement. Les mois plus courts utilisent leur dernier jour.",
-          "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
+          "interval_months": "3 pour une acquisition trimestrielle. Les mois plus courts utilisent leur dernier jour."
         },
         "description": "Modifiez le capteur de cours, la devise et le plan d'acquisition. Les attributions se gèrent sur la page de l'intégration.",
         "sections": {
@@ -107,14 +95,6 @@
       },
       "abort": {
         "entry_not_loaded": "L'entrée RSU Tracker doit être chargée pour ajouter des attributions."
-      }
-    }
-  },
-  "selector": {
-    "schedule": {
-      "options": {
-        "calendar": "Calendrier fixe",
-        "grant": "Anniversaires d'attribution"
       }
     }
   },

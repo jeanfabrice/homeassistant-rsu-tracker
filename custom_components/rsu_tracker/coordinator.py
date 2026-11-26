@@ -42,15 +42,12 @@ from .const import (
     ATTR_DATE,
     ATTR_TOTAL,
     CONF_CURRENCY,
-    CONF_FIRST_MONTH,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
     CONF_RATE_ENTITY,
     CONF_RATE_INVERT,
-    CONF_SCHEDULE,
     CONF_TARGET_CURRENCY,
-    CONF_VESTING_DAY,
     DEFAULT_CURRENCY,
     DEFAULTS,
     DOMAIN,
@@ -114,9 +111,6 @@ def get_plan(settings: Mapping[str, Any]) -> Plan:
     return Plan(
         periods=int(settings[CONF_PERIODS]),
         interval_months=int(settings[CONF_INTERVAL_MONTHS]),
-        schedule=str(settings[CONF_SCHEDULE]),
-        vesting_day=int(settings[CONF_VESTING_DAY]),
-        first_month=int(settings[CONF_FIRST_MONTH]),
     )
 
 

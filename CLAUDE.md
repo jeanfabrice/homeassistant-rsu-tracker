@@ -24,9 +24,8 @@ This integration replaces an existing YAML/Jinja implementation (a trigger-based
 
 - A grant has a **date** and a **total number of RSUs** `T`.
 - Vesting is quarterly: **1/16 of the grant** per quarter (6.25 %). A grant is therefore fully vested after **16 quarters**.
-- Vesting dates fall on the **same day of the month as the grant date**, every 3 months (in the user's plan: the 8th of March, June, September and December).
+- Vesting dates fall on the **grant anniversaries**: the same day of the month as the grant date, every `interval_months` months (a grant dated 8 June vests on 8 September, 8 December, 8 March, 8 June…). There is no separate vesting day or calendar setting: grants dated on the 8th of March, June, September or December all vest on those dates.
 - Make `periods` (16) and `interval_months` (3) configurable in the integration settings, with these defaults, so the integration works for other plans too.
-- Make the date (8th) also configurable in the integration
 
 ### Elapsed quarters `q`
 
@@ -92,8 +91,7 @@ value = number_of_RSUs * price
 
 1. Choice of the **price sensor** (entity selector, `sensor` domain).
 2. Instance name (no currency: see "Values").
-3. Plan parameters: `periods` (default: 16), `interval_months` (default: 3).
-4. Day of month and first month of the year to start with the interval (default: March 8th)
+3. Plan parameters: `periods` (default: 16), `interval_months` (default: 3). Nothing else: vesting dates come from each grant date.
 
 ### Grants (config subentries)
 

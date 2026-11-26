@@ -8,27 +8,21 @@ Vesting schedule
 A grant of ``T`` RSUs vests ``1 / periods`` of its total every
 ``interval_months`` months, ``periods`` times.
 
-Two schedule modes are supported:
-
-* ``calendar`` (default): the plan vests on fixed calendar dates, on
-  ``vesting_day`` of ``first_month`` and every ``interval_months`` months
-  after it (8 March, June, September, December by default). A grant's first
-  vesting date is the first scheduled date strictly after the grant date.
-* ``grant``: each grant vests on its own anniversaries,
-  ``grant_date + k * interval_months`` months.
-
-When a grant is dated on a scheduled date, both modes give the same result,
-which is also the reference formula::
+Each grant vests on its own anniversaries: ``grant_date + k *
+interval_months`` months, for ``k`` from 1 to ``periods``, on the day of the
+month of the grant date. A grant dated 8 June with a 3-month interval vests on
+8 September, 8 December, 8 March, 8 June, and so on. This is the reference
+formula::
 
     months = (d.year - g.year) * 12 + (d.month - g.month) - (1 if d.day < g.day else 0)
     q      = min(max(months // interval_months, 0), periods)
 
 Day-of-month rule
 -----------------
-When the vesting day does not exist in a month (the 29th, 30th or 31st in a
+When the grant day does not exist in a month (the 29th, 30th or 31st in a
 shorter month), the vesting date is the **last day of that month**: a grant
-on 31 August vests on 30 November and on 28 (or 29) February. The day is
-always taken from the original anchor, so it does not drift: the following
+on 31 August vests on 30 November and on 28 (or 29) February. Every date is
+computed from the grant date, so the day does not drift: the following
 vesting is back on the 31st when the month has one.
 
 A quarter counts as vested on the vesting date itself.
@@ -42,14 +36,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-SCHEDULE_CALENDAR = "calendar"
-SCHEDULE_GRANT = "grant"
-SCHEDULE_MODES = (SCHEDULE_CALENDAR, SCHEDULE_GRANT)
-
 DEFAULT_PERIODS = 16
 DEFAULT_INTERVAL_MONTHS = 3
-DEFAULT_VESTING_DAY = 8
-DEFAULT_FIRST_MONTH = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,21 +46,12 @@ class Plan:
 
     periods: int = DEFAULT_PERIODS
     interval_months: int = DEFAULT_INTERVAL_MONTHS
-    schedule: str = SCHEDULE_CALENDAR
-    vesting_day: int = DEFAULT_VESTING_DAY
-    first_month: int = DEFAULT_FIRST_MONTH
 
     def __post_init__(self) -> None:
         if self.periods < 1:
             raise ValueError("periods must be >= 1")
         if self.interval_months < 1:
             raise ValueError("interval_months must be >= 1")
-        if self.schedule not in SCHEDULE_MODES:
-            raise ValueError(f"unknown schedule mode: {self.schedule}")
-        if not 1 <= self.vesting_day <= 31:
-            raise ValueError("vesting_day must be between 1 and 31")
-        if not 1 <= self.first_month <= 12:
-            raise ValueError("first_month must be between 1 and 12")
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -138,24 +117,15 @@ def _month_index(value: date) -> int:
 
 
 def vesting_dates(grant_date: date, plan: Plan) -> list[date]:
-    """Return the ``plan.periods`` vesting dates of a grant, in order."""
-    step = plan.interval_months
-    if plan.schedule == SCHEDULE_GRANT:
-        start = _month_index(grant_date)
-        return [
-            _month_date(start + k * step, grant_date.day)
-            for k in range(1, plan.periods + 1)
-        ]
+    """Return the ``plan.periods`` vesting dates of a grant, in order.
 
-    # Calendar mode: find the first scheduled month index at or after the
-    # grant month, then skip it if its date is not strictly after the grant.
-    index = _month_index(grant_date)
-    index += (plan.first_month - 1 - index) % step
-    first = _month_date(index, plan.vesting_day)
-    if first <= grant_date:
-        index += step
+    Date ``k`` is ``k * interval_months`` months after the grant date, on the
+    grant day (clamped to the last day of shorter months).
+    """
+    start = _month_index(grant_date)
     return [
-        _month_date(index + k * step, plan.vesting_day) for k in range(plan.periods)
+        _month_date(start + k * plan.interval_months, grant_date.day)
+        for k in range(1, plan.periods + 1)
     ]
 
 

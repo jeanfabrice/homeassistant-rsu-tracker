@@ -18,9 +18,6 @@ SETTINGS_INPUT = {
     "price_entity": PRICE_ENTITY,
     "periods": 16,
     "interval_months": 3,
-    "schedule": "calendar",
-    "vesting_day": 8,
-    "first_month": 3,
     "conversion": {},
 }
 
@@ -76,13 +73,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {
-            "periods": 16.0,
-            "interval_months": 3.0,
-            "schedule": "calendar",
-            "vesting_day": 8.0,
-            "first_month": 3.0,
-        },
+        {"periods": 16.0, "interval_months": 3.0},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "My RSUs"
@@ -251,14 +242,14 @@ async def test_reconfigure(hass: HomeAssistant, mock_entry: MockConfigEntry) -> 
             **SETTINGS_INPUT,
             "price_entity": "sensor.other_price",
             "currency": "eur",
-            "schedule": "grant",
+            "periods": 8,
         },
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     assert mock_entry.data["currency"] == "EUR"
-    assert mock_entry.data["schedule"] == "grant"
+    assert mock_entry.data["periods"] == 8
     assert mock_entry.data["price_entity"] == "sensor.other_price"
     assert len(grants_of(mock_entry)) == 5
     state = hass.states.get("sensor.rsu_tracker_unvested_value")
