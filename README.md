@@ -21,8 +21,7 @@ and added, edited and removed there; no YAML or template is needed.
 ## Installation (Marketplace)
 
 RSU Tracker is a custom repository of the
-[Marketplace](https://www.home-assistant.io/integrations/marketplace/), built
-into Home Assistant from 2026.11 (it replaces HACS):
+[Marketplace](https://www.home-assistant.io/integrations/marketplace/):
 
 1. Go to **Settings → Marketplace**, then **Add from link** (upper right).
    Adding a custom repository needs the Marketplace GitHub connection.
