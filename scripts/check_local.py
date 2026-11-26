@@ -23,6 +23,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parent.parent
 VESTING = ROOT / "custom_components" / "rsu_tracker" / "vesting.py"
@@ -37,6 +38,47 @@ def _load_vesting():
     return module
 
 
+def _fail(message: str) -> NoReturn:
+    sys.exit(f"error: {message}")
+
+
+def _load_config(v, path: Path):
+    """Read and validate the grants file; stop with a clear message if wrong."""
+    if not path.is_file():
+        _fail(f"{path} not found. Create it as described in the README.")
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as err:
+        _fail(f"{path} is not valid JSON (line {err.lineno}): {err.msg}")
+    if not isinstance(config, dict) or not isinstance(config.get("grants"), list):
+        _fail(f'{path} must be an object with a "grants" list')
+
+    plan_keys = {k: config[k] for k in ("periods", "interval_months") if k in config}
+    try:
+        plan = v.Plan(**{k: int(value) for k, value in plan_keys.items()})
+    except (TypeError, ValueError) as err:
+        _fail(f"invalid plan: {err}")
+
+    grants = []
+    for number, item in enumerate(config["grants"], start=1):
+        where = f"grant {number}"
+        if not isinstance(item, dict) or "date" not in item or "total" not in item:
+            _fail(f'{where}: expected {{"date": "YYYY-MM-DD", "total": <integer>}}')
+        try:
+            grant_date = date.fromisoformat(str(item["date"]))
+        except ValueError:
+            _fail(
+                f"{where}: invalid date {item['date']!r}. Use the grant date in "
+                "YYYY-MM-DD format, for example 2025-06-08 (replace the "
+                "README placeholders)."
+            )
+        total = item["total"]
+        if isinstance(total, bool) or not isinstance(total, int) or total <= 0:
+            _fail(f"{where}: total must be a positive integer, got {total!r}")
+        grants.append(v.Grant(grant_date, total))
+    return plan, grants
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("file", nargs="?", default=ROOT / "local" / "grants.json")
@@ -45,14 +87,7 @@ def main() -> None:
     args = parser.parse_args()
 
     v = _load_vesting()
-    config = json.loads(Path(args.file).read_text())
-    plan = v.Plan(
-        **{key: config[key] for key in ("periods", "interval_months") if key in config}
-    )
-    grants = [
-        v.Grant(date.fromisoformat(g["date"]), int(g["total"]))
-        for g in config["grants"]
-    ]
+    plan, grants = _load_config(v, Path(args.file))
     summary = v.summarize(grants, args.date, plan)
 
     print(f"Date: {args.date}  plan: {plan}")
