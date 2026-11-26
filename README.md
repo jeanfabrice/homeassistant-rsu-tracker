@@ -1,5 +1,13 @@
 # RSU Tracker for Home Assistant
 
+[![Marketplace: custom repository](https://img.shields.io/badge/Marketplace-Custom-orange.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/marketplace/)
+[![Home Assistant 2025.4.0+](https://img.shields.io/badge/Home%20Assistant-2025.4.0%2B-blue.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![Latest release](https://img.shields.io/github/v/release/jeanfabrice/homeassistant-rsu-tracker?include_prereleases&sort=semver&logo=github)](https://github.com/jeanfabrice/homeassistant-rsu-tracker/releases)
+[![Release date](https://img.shields.io/github/release-date-pre/jeanfabrice/homeassistant-rsu-tracker?logo=github)](https://github.com/jeanfabrice/homeassistant-rsu-tracker/releases)
+[![Tests](https://github.com/jeanfabrice/homeassistant-rsu-tracker/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jeanfabrice/homeassistant-rsu-tracker/actions/workflows/tests.yml)
+[![Validate](https://github.com/jeanfabrice/homeassistant-rsu-tracker/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/jeanfabrice/homeassistant-rsu-tracker/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 A custom Home Assistant integration that tracks the value of your RSUs
 (restricted stock units):
 

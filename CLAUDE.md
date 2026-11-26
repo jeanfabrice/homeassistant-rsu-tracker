@@ -166,7 +166,8 @@ custom_components/rsu_tracker/
   translations/fr.json
   translations/en.json
 hacs.json              # still the Marketplace repository file (name kept)
-README.md              # Marketplace installation (HACS for HA <= 2026.10), configuration, calculation rules, limitations
+README.md              # badges, Marketplace installation (HACS for HA <= 2026.10), configuration, calculation rules, limitations
+                       # the Home Assistant badge must match "homeassistant" in hacs.json
 tests/
 .github/workflows/     # hassfest, Marketplace validation (hacs/action), tests, release
 scripts/release.py     # sets the manifest version, commits and tags; pushes nothing
