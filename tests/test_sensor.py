@@ -21,7 +21,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.rsu_tracker.const import DOMAIN
 
-from .conftest import ENTRY_DATA, PRICE_ENTITY, USD, grants_of
+from .conftest import ENTRY_DATA, PRICE_ENTITY, USD
 
 UNVESTED_VALUE = "sensor.rsu_tracker_unvested_value"
 NEXT_VALUE = "sensor.rsu_tracker_next_vesting_value"
@@ -178,7 +178,6 @@ async def test_no_active_grant(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=5,
         data=dict(ENTRY_DATA),
     )
     await _setup(hass, entry)
@@ -242,52 +241,11 @@ async def test_forced_currency(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=5,
         data={**ENTRY_DATA, "currency": "JPY"},
     )
     hass.states.async_set(PRICE_ENTITY, "80", USD)
     await _setup(hass, entry)
     assert hass.states.get(UNVESTED_VALUE).attributes["unit_of_measurement"] == "JPY"
-
-
-async def test_migrate_drops_setup_currency(hass: HomeAssistant) -> None:
-    """Entries created when the currency was asked at setup are migrated."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RSU Tracker",
-        version=1,
-        minor_version=1,
-        data={**ENTRY_DATA, "currency": "USD", "precision": 2},
-        options={"grants": []},
-    )
-    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "CAD"})
-    await _setup(hass, entry)
-    assert entry.minor_version == 5
-    assert "currency" not in entry.data
-    assert "precision" not in entry.data
-    assert hass.states.get(UNVESTED_VALUE).attributes["unit_of_measurement"] == "CAD"
-
-
-async def test_migrate_drops_precision(hass: HomeAssistant) -> None:
-    """The removed "value decimals" setting is dropped, grants are kept."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RSU Tracker",
-        version=1,
-        minor_version=2,
-        data={**ENTRY_DATA, "precision": 0},
-        options={
-            "grants": [{"date": "2026-06-08", "total": 480}],
-            "settings": {**ENTRY_DATA, "precision": 2, "currency": "EUR"},
-        },
-    )
-    hass.states.async_set(PRICE_ENTITY, "80", USD)
-    await _setup(hass, entry)
-    assert entry.minor_version == 5
-    assert "precision" not in entry.data
-    assert "settings" not in entry.options
-    assert entry.data["currency"] == "EUR"
-    assert grants_of(entry) == [{"date": "2026-06-08", "total": 480}]
 
 
 async def test_display_precision_suggested(
@@ -299,55 +257,6 @@ async def test_display_precision_suggested(
     for entity_id in (UNVESTED_VALUE, NEXT_VALUE):
         options = entity_registry.async_get(entity_id).options
         assert options["sensor"]["suggested_display_precision"] == 0
-
-
-async def test_migrate_grants_to_subentries(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    """Grants stored in the options become subentries, figures unchanged."""
-    freezer.move_to(_local(2026, 11, 24, 12, 0, 0))
-    legacy = [
-        {"date": "2022-12-08", "total": 400},
-        {"date": "2023-12-08", "total": 350},
-        {"date": "2025-06-08", "total": 500},
-        {"date": "2026-06-08", "total": 480},
-        {"date": "2027-01-15", "total": 300},
-    ]
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RSU Tracker",
-        version=1,
-        minor_version=3,
-        data=dict(ENTRY_DATA),
-        options={"grants": legacy},
-    )
-    hass.states.async_set(PRICE_ENTITY, "80", USD)
-    await _setup(hass, entry)
-    assert entry.minor_version == 5
-    assert "grants" not in entry.options
-    assert grants_of(entry) == legacy
-    titles = sorted(sub.title for sub in entry.subentries.values())
-    assert titles[0] == "2022-12-08 — 400 RSU"
-    assert hass.states.get(UNVESTED_UNITS).state == "929"
-    assert hass.states.get(UNVESTED_VALUE).state == "74320"
-
-
-async def test_migrate_settings_to_data(hass: HomeAssistant) -> None:
-    """Settings overrides in the options move into the entry data."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="RSU Tracker",
-        version=1,
-        minor_version=4,
-        data=dict(ENTRY_DATA),
-        options={"settings": {**ENTRY_DATA, "periods": 12, "currency": None}},
-    )
-    hass.states.async_set(PRICE_ENTITY, "80", USD)
-    await _setup(hass, entry)
-    assert entry.minor_version == 5
-    assert entry.options == {}
-    assert entry.data["periods"] == 12
-    assert "currency" not in entry.data
 
 
 # --------------------------------------------------------------------------
@@ -363,7 +272,6 @@ def _converting_entry(invert: bool = False, target: str = "EUR") -> MockConfigEn
     return MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=5,
         data={
             **ENTRY_DATA,
             "target_currency": target,
@@ -589,7 +497,6 @@ async def test_currency_issue_not_raised_when_forced(
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=5,
         data={**ENTRY_DATA, "currency": "USD"},
     )
     hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "$"})

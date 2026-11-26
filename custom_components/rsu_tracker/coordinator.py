@@ -43,7 +43,6 @@ from .const import (
     ATTR_TOTAL,
     CONF_CURRENCY,
     CONF_FIRST_MONTH,
-    CONF_GRANTS,
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
@@ -121,14 +120,6 @@ def get_plan(settings: Mapping[str, Any]) -> Plan:
     )
 
 
-def load_grants(options: Mapping[str, Any]) -> list[Grant]:
-    """Read grants stored in the options (legacy, used by the migration)."""
-    return sorted(
-        Grant(date.fromisoformat(item[ATTR_DATE]), int(item[ATTR_TOTAL]))
-        for item in options.get(CONF_GRANTS, [])
-    )
-
-
 @overload
 def grants_from_entry(
     entry: ConfigEntry, with_ids: Literal[False] = False
@@ -174,7 +165,7 @@ def grant_subentry_data(grant: Grant) -> dict[str, Any]:
 
 
 def new_grant_subentry(grant: Grant) -> ConfigSubentry:
-    """Build a new grant subentry (services, migration)."""
+    """Build a new grant subentry (services)."""
     values = grant_subentry_data(grant)
     return ConfigSubentry(
         subentry_type=SUBENTRY_GRANT,

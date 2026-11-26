@@ -139,9 +139,6 @@ The sensors are recomputed after each change. Totals must be strictly positive
 integers, and two grants cannot have the same date and total. Grants are stored
 in the config entry, on your Home Assistant instance only.
 
-Grants created with version 0.3 or earlier (stored in the options) are moved to
-subentries automatically when Home Assistant starts.
-
 ### Settings
 
 **⋮ → Reconfigure** on the instance changes the price sensor, the optional

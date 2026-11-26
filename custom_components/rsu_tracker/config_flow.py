@@ -148,7 +148,6 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the setup flow."""
 
     VERSION = 1
-    MINOR_VERSION = 5
 
     def __init__(self) -> None:
         """Initialize the flow."""

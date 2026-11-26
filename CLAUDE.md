@@ -104,11 +104,11 @@ Each grant is a **config subentry** of type `grant` (Home Assistant 2025.4+), so
 - delete a grant: native subentry deletion;
 - list existing grants: native subentry list, titled `YYYY-MM-DD — N RSU`.
 
-Subentry data is `{date, total}`, unique ID `YYYY-MM-DD|total`. Any subentry change fires the update listener, which reloads the entry. Grants formerly stored in the options (`grants` key, entry minor version < 4) are migrated to subentries. No personal data may ever appear in the repository.
+Subentry data is `{date, total}`, unique ID `YYYY-MM-DD|total`. Any subentry change fires the update listener, which reloads the entry. No personal data may ever appear in the repository.
 
 ### Settings (reconfigure flow)
 
-Settings are changed with the config flow's `reconfigure` step (price sensor, optional forced currency, optional currency conversion, plan parameters), which updates the entry data. There is no options flow. Settings formerly stored in the options (`settings` key, entry minor version < 5) are migrated into the data.
+Settings are changed with the config flow's `reconfigure` step (price sensor, optional forced currency, optional currency conversion, plan parameters), which updates the entry data. There is no options flow.
 
 Validate input: strictly positive integer total, valid date, no exact duplicate (same date and same total).
 
@@ -210,7 +210,7 @@ Edge cases to cover:
 
 ### Integration
 
-Use `pytest-homeassistant-custom-component` to test the config flow, the grant subentry flows, the reconfigure flow, the migrations, entity creation, updates when the price changes, and the services.
+Use `pytest-homeassistant-custom-component` to test the config flow, the grant subentry flows, the reconfigure flow, entity creation, updates when the price changes, and the services.
 
 ## Verification with the user's real data
 
@@ -230,4 +230,5 @@ The user will check **locally and without committing anything** that their real 
 2. Config flow, grant subentry flow, reconfigure flow, sensors.
 3. Services, translations, README, GitHub workflows.
 4. Publish or push nothing without an explicit request. Make small, coherent commits.
-5. At each step, say what was tested and what was not. Testing in a real Home Assistant is not possible from this machine: say so clearly and list what the user must verify at home.
+5. Until the first public release, do not write migration code (`async_migrate_entry`, `MINOR_VERSION` bumps) for changes to the stored data: the user deletes and recreates their local instance instead. From the first release on, every change to the stored data needs a migration and its test.
+6. At each step, say what was tested and what was not. Testing in a real Home Assistant is not possible from this machine: say so clearly and list what the user must verify at home.

@@ -89,7 +89,6 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["data"] == ENTRY_DATA
     await hass.async_block_till_done()
     entry = result["result"]
-    assert entry.minor_version == 5
     assert entry.subentries == {}
     assert len(hass.states.async_entity_ids("sensor")) == 5
 

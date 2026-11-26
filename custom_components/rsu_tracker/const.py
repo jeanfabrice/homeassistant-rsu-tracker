@@ -35,20 +35,10 @@ CONF_RATE_INVERT: Final = "rate_invert"
 # Last known exchange rate, kept across restarts (helpers.storage).
 STORAGE_VERSION: Final = 1
 
-# Removed settings, only used by migrations.
-LEGACY_CONF_PRECISION: Final = "precision"
-
 # Grants are config subentries of this type.
 SUBENTRY_GRANT: Final = "grant"
 
-# Options. CONF_GRANTS is the legacy storage of grants (before subentries),
-# only read by the migration.
-CONF_GRANTS: Final = "grants"
-# Legacy: settings overrides stored in the options before the reconfigure
-# flow; only read by the migration.
-CONF_SETTINGS: Final = "settings"
-
-# Grant fields (options, services).
+# Grant fields (subentry data, services).
 ATTR_DATE: Final = "date"
 ATTR_TOTAL: Final = "total"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"

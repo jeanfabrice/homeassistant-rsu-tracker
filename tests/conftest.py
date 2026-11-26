@@ -70,7 +70,6 @@ def mock_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="RSU Tracker",
-        minor_version=5,
         data=dict(ENTRY_DATA),
         subentries_data=[grant_subentry(g) for g in FICTIONAL_GRANTS],
     )
