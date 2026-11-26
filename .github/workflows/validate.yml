@@ -20,7 +20,7 @@ jobs:
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
-    name: HACS
+    name: Marketplace (HACS action)
     runs-on: ubuntu-latest
     permissions:
       contents: read

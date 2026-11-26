@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag vX.Y.Z creates the GitHub release that HACS offers, only if
+# Pushing a tag vX.Y.Z creates the GitHub release that the Marketplace offers, only if
 # the tagged manifest.json has the same version (see scripts/release.py).
 
 on:

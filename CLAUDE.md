@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build a **custom Home Assistant integration** (`custom_components/rsu_tracker/`), installable through **HACS** as a custom repository, that tracks the USD value of RSUs (restricted stock units):
+Build a **custom Home Assistant integration** (`custom_components/rsu_tracker/`), installable through the Home Assistant **Marketplace** (built in from 2026.11, formerly HACS) as a custom repository, that tracks the USD value of RSUs (restricted stock units):
 
 - the total value of **unvested** RSUs;
 - the value of the RSUs that will vest at the **next vesting date**, at the current share price.
@@ -78,7 +78,7 @@ value = number_of_RSUs * price
 - If the price is `unknown`, `unavailable`, non-numeric or ≤ 0, the value sensors become `unavailable`. Never display 0.
 - Value rounding: the state is the **exact** value (no rounding, no integration setting). The value sensors set `suggested_display_precision: 0` so Home Assistant **displays** them rounded to the unit by default; users change the precision in the entity settings. Do not add a decimals option to the setup or reconfigure flows.
 - Currency: **not asked at setup**, it is detected. In order: a currency forced with the reconfigure flow (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). This is the **source** currency (the price currency); without conversion it is the unit of the value sensors.
-- Recommended price source: **Yahoo Finance** (`iprak/yahoofinance`, HACS), which converts the price at the source with `target_currency` on a symbol (unit becomes the target currency; the sensor is unavailable while the rate is missing). The README presents it as the integration of choice, links to its README, and presents converting at the source as the preferred way; the RSU Tracker conversion below is a **fallback** for sources that cannot convert.
+- Recommended price source: **Yahoo Finance** (`iprak/yahoofinance`, Marketplace custom repository), which converts the price at the source with `target_currency` on a symbol (unit becomes the target currency; the sensor is unavailable while the rate is missing). The README presents it as the integration of choice, links to its README, and presents converting at the source as the preferred way; the RSU Tracker conversion below is a **fallback** for sources that cannot convert.
 - Currency conversion (optional, reconfigure flow, collapsible section `conversion`): a **display currency** (`target_currency`, ISO 4217; empty = no conversion), an **exchange rate sensor** (`rate_entity`, `sensor` domain, required when a display currency is set) and **invert the rate** (`rate_invert`, default false).
   - The rate comes **only from an existing Home Assistant sensor** (Yahoo Finance `USDEUR=X`, Open Exchange Rates, etc.): no network call in this integration, `iot_class` stays `calculated`.
   - `rate` converts source → display currency (`value = RSUs × price × rate`); with `rate_invert`, `rate = 1 / sensor state`. Rate states are parsed like prices (unknown, unavailable, non-numeric, ≤ 0 are rejected).
@@ -161,19 +161,19 @@ custom_components/rsu_tracker/
   services.py
   services.yaml
   icons.json           # MDI icons of entities and services
-  brand/icon.png       # integration icon (required by HACS)
+  brand/icon.png       # integration icon (required by the Marketplace)
   strings.json
   translations/fr.json
   translations/en.json
-hacs.json
-README.md              # HACS installation, configuration, calculation rules, limitations
+hacs.json              # still the Marketplace repository file (name kept)
+README.md              # Marketplace installation (HACS for HA <= 2026.10), configuration, calculation rules, limitations
 tests/
-.github/workflows/     # hassfest, HACS validation, tests, release
+.github/workflows/     # hassfest, Marketplace validation (hacs/action), tests, release
 scripts/release.py     # sets the manifest version, commits and tags; pushes nothing
 CLAUDE.md
 ```
 
-Before finalizing `manifest.json` and `hacs.json`, **check the current HACS and Home Assistant documentation** for the fields and requirements in force for a custom repository. Do not rely on memory.
+Before finalizing `manifest.json` and `hacs.json`, **check the current Marketplace (contributors.home-assistant.io/marketplace) and Home Assistant documentation** for the fields and requirements in force for a custom repository. Do not rely on memory.
 
 ## Tests
 
@@ -232,5 +232,5 @@ The user will check **locally and without committing anything** that their real 
 3. Services, translations, README, GitHub workflows.
 4. Publish or push nothing without an explicit request. Make small, coherent commits.
 5. Until the first public release, do not write migration code (`async_migrate_entry`, `MINOR_VERSION` bumps) for changes to the stored data: the user deletes and recreates their local instance instead. From the first release on, every change to the stored data needs a migration and its test.
-6. Versioning: `manifest.json` is the only version source (`pyproject.toml` only holds pytest and ruff settings). HACS installs the content of the GitHub release tag, so the tag must point to a commit whose `manifest.json` has the same version: prepare releases with `scripts/release.py`, never bump the manifest after tagging. The Release workflow only checks the match and creates the release; it never pushes to `main`.
+6. Versioning: `manifest.json` is the only version source (`pyproject.toml` only holds pytest and ruff settings). The Marketplace installs the content of the GitHub release tag (a tag without a published release is ignored), so the tag must point to a commit whose `manifest.json` has the same version: prepare releases with `scripts/release.py`, never bump the manifest after tagging. The Release workflow only checks the match and creates the release; it never pushes to `main`.
 7. At each step, say what was tested and what was not. Testing in a real Home Assistant is not possible from this machine: say so clearly and list what the user must verify at home.

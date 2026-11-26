@@ -10,7 +10,7 @@ Then push the branch and the tag yourself::
     git push origin main v1.2.0
 
 The tag push starts ``.github/workflows/release.yml``, which checks that the
-tag matches ``manifest.json`` and creates the GitHub release that HACS offers.
+tag matches ``manifest.json`` and creates the GitHub release that the Marketplace offers.
 """
 
 from __future__ import annotations

@@ -10,16 +10,33 @@ A custom Home Assistant integration that tracks the value of your RSUs
 Everything is configured from the UI. Grants are listed on the integration page
 and added, edited and removed there; no YAML or template is needed.
 
-## Installation (HACS)
+## Installation (Marketplace)
+
+RSU Tracker is a custom repository of the
+[Marketplace](https://www.home-assistant.io/integrations/marketplace/), built
+into Home Assistant from 2026.11 (it replaces HACS):
+
+1. Go to **Settings → Marketplace**, then **Add from link** (upper right).
+   Adding a custom repository needs the Marketplace GitHub connection.
+2. Enter `jeanfabrice/homeassistant-rsu-tracker` (or the repository URL) and,
+   if asked, pick the type **Integration**.
+3. Open **RSU Tracker** and install it. On a first install the setup flow
+   opens without a restart; otherwise go to **Settings → Devices & services →
+   Add integration** and pick **RSU Tracker**.
+
+Updates appear under **Settings → Updates**. Pre-releases are offered only with
+the repository's **Pre-release** switch on.
+
+Requires Home Assistant 2025.4 or later. The integration icon is shipped in the
+integration (`brand/`), which Home Assistant displays from 2026.3.
+
+### Home Assistant 2026.10 and older (HACS)
 
 1. In HACS, open the menu ⋮ → **Custom repositories**.
 2. Add this repository URL with the type **Integration**.
 3. Install **RSU Tracker**, then restart Home Assistant.
 4. Go to **Settings → Devices & services → Add integration** and pick
    **RSU Tracker**.
-
-Requires Home Assistant 2025.4 or later. The integration icon is shipped in the
-integration (`brand/`), which Home Assistant displays from 2026.3.
 
 ### Manual installation
 
@@ -67,7 +84,7 @@ at its state and at `unit_of_measurement` in the attributes.
 
 #### Recommended: Yahoo Finance
 
-**[Yahoo Finance](https://github.com/iprak/yahoofinance)** (HACS) is the
+**[Yahoo Finance](https://github.com/iprak/yahoofinance)** (Marketplace custom repository) is the
 integration of choice for the price sensor
 ([README](https://github.com/iprak/yahoofinance#readme)):
 
@@ -181,7 +198,7 @@ price), open **⋮ → Reconfigure**, section **Currency conversion**:
   no conversion.
 - **Exchange rate sensor**: an existing sensor whose state is the exchange
   rate, provided by another integration, for example:
-  - [Yahoo Finance](https://github.com/iprak/yahoofinance) (HACS) with the
+  - [Yahoo Finance](https://github.com/iprak/yahoofinance) (Marketplace) with the
     symbol `USDEUR=X`;
   - [Open Exchange Rates](https://www.home-assistant.io/integrations/openexchangerates)
     (free API key, USD base);
@@ -338,11 +355,11 @@ Tests use fictional data only. `pyproject.toml` only holds the pytest and ruff s
 
 ### Releases
 
-The integration version is the `version` field of `custom_components/rsu_tracker/manifest.json`. HACS offers GitHub releases and installs the content of the release tag, so the tagged `manifest.json` must carry the same version (`v1.2.3` for `1.2.3`). Without any release, HACS installs the default branch and shows the commit hash.
+The integration version is the `version` field of `custom_components/rsu_tracker/manifest.json`. The Marketplace (HACS before Home Assistant 2026.11) offers GitHub releases and installs the content of the release tag, so the tagged `manifest.json` must carry the same version (`v1.2.3` for `1.2.3`). Without any release, it installs the default branch and shows the commit hash.
 
 ```bash
 python3 scripts/release.py 1.2.3     # sets the manifest version, commits, tags v1.2.3; pushes nothing
 git push origin main v1.2.3          # starts the Release workflow
 ```
 
-The Release workflow (`.github/workflows/release.yml`) checks that the tag matches the tagged `manifest.json` and creates the GitHub release with generated notes (a pre-release for `-alphaN`, `-betaN` or `-rcN`). On a mismatch it fails and creates no release; HACS ignores a tag without a release. Delete the tag (`git push --delete origin vX.Y.Z` and `git tag -d vX.Y.Z`), fix the manifest and tag again, or tag the next version.
+The Release workflow (`.github/workflows/release.yml`) checks that the tag matches the tagged `manifest.json` and creates the GitHub release with generated notes (a pre-release for `-alphaN`, `-betaN` or `-rcN`). On a mismatch it fails and creates no release; the Marketplace ignores a tag without a release. Delete the tag (`git push --delete origin vX.Y.Z` and `git tag -d vX.Y.Z`), fix the manifest and tag again, or tag the next version.
