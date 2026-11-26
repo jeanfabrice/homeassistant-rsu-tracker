@@ -70,6 +70,12 @@ Home Assistant configuration and restart.
    vests on 8 September, 8 December, 8 March, 8 June… and a grant dated
    15 January on 15 April, 15 July… When the day does not exist in a month
    (29, 30, 31), the last day of that month is used.
+3. **Enter your current grants**: the instance starts with no grant, so every
+   sensor shows 0 RSU and the next vesting date is unknown until you add them.
+   On **Settings → Devices & services → RSU Tracker**, click **Add grant** for
+   each grant that is not fully vested yet, with its **grant date** (not a
+   vesting date) and its **total** number of RSUs as granted (not what is left).
+   See [Grants](#grants).
 
 ### What the price sensor must provide
 
