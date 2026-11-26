@@ -72,8 +72,8 @@ Home Assistant configuration and restart.
    (29, 30, 31), the last day of that month is used.
 3. **Enter your current grants**: the instance starts with no grant, so every
    sensor shows 0 RSU and the next vesting date is unknown until you add them.
-   On **Settings → Devices & services → RSU Tracker**, click **Add grant** for
-   each grant that is not fully vested yet, with its **grant date** (not a
+   On **Settings → Devices & services → RSU Tracker**, click **+ Add grant**
+   (upper right of the page, next to **Add service**) for each grant that is not fully vested yet, with its **grant date** (not a
    vesting date) and its **total** number of RSUs as granted (not what is left).
    See [Grants](#grants).
 
@@ -148,14 +148,16 @@ Repairs** naming the sensor, its unit and the currency assumed. The issue is
 only checked while the price is usable (an unavailable sensor has no unit yet).
 
 It disappears by itself once the sensor unit is a currency code, or once you
-force the currency with **⋮ → Reconfigure → Currency**.
+force the currency in the instance settings (pencil icon) → **Currency**.
 
 ### Grants
 
 Grants are **subentries** of the instance. On **Settings → Devices & services →
 RSU Tracker**:
 
-- **Add grant** (button on the instance): date and total number of RSUs;
+- **+ Add grant**, at the upper right of the page next to **Add service**: date
+  and total number of RSUs (**Add service** creates another RSU Tracker
+  instance instead);
 - each grant is listed under the instance, titled `YYYY-MM-DD — N RSU`; its ⋮
   menu lets you **edit** or **delete** it.
 
@@ -165,7 +167,7 @@ in the config entry, on your Home Assistant instance only.
 
 ### Settings
 
-**⋮ → Reconfigure** on the instance changes the price sensor, the optional
+The pencil icon (**Reconfigure**) on the instance row changes the price sensor, the optional
 currency and the plan parameters. Grants are kept.
 
 ### Currency
@@ -199,7 +201,8 @@ want to keep the price in its original currency in the attributes and the last
 known rate during an outage of the rate source.
 
 To show the values in another currency (for example EUR for a USD share
-price), open **⋮ → Reconfigure**, section **Currency conversion**:
+price), open the instance settings (pencil icon), section **Currency
+conversion**:
 
 - **Display currency**: ISO 4217 code, for example `EUR`. Leave it empty for
   no conversion.
