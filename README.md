@@ -31,7 +31,8 @@ Home Assistant configuration and restart.
 ### Setup
 
 1. **Share price sensor**: an existing `sensor` entity whose state is the share
-   price (for example a Yahoo Finance sensor) and the instance name.
+   price (for example a Yahoo Finance sensor) and the instance name. See
+   [What the price sensor must provide](#what-the-price-sensor-must-provide).
    The currency is not asked: see [Currency](#currency).
 2. **Vesting plan**:
 
@@ -51,6 +52,59 @@ Home Assistant configuration and restart.
      date (a grant on 15 January vests on 15 April, 15 July…).
 
    For a grant dated on a scheduled date, both modes give the same result.
+
+### What the price sensor must provide
+
+RSU Tracker reads two things from the price sensor:
+
+| What | Expected | If not |
+|---|---|---|
+| **State** | The price of **one share**, a number > 0 (for example `80.25`) | `unknown`, `unavailable`, text, `0` or a negative number make the value sensors **unavailable** (never 0) |
+| **`unit_of_measurement` attribute** | The **ISO 4217 code** of the price currency (for example `USD`, `EUR`) | The currency is guessed (see [Currency](#currency)) and a **repair issue** is raised |
+
+You can check both in **Developer tools → States**: pick the sensor, and look
+at its state and at `unit_of_measurement` in the attributes.
+
+**Yahoo Finance** ([iprak/yahoofinance](https://github.com/iprak/yahoofinance))
+works out of the box: the state is the market price and the unit is the
+currency code of the symbol (`USD` for a US share). Three of its options
+change the unit:
+
+- `show_currency_symbol_as_unit: true` sets the unit to a symbol such as `$`,
+  which is not a currency code;
+- `no_unit` removes the unit;
+- `target_currency` on a symbol converts the price itself (for example to
+  `EUR`): the unit is then `EUR` and the RSU Tracker
+  [currency conversion](#currency-conversion) is not needed. If Yahoo Finance
+  cannot find the rate, it keeps the original currency and unit.
+
+With the first two, force the currency with **Reconfigure** (see below).
+
+**Template sensor**: if you build the price yourself, give it the currency code
+as unit:
+
+```yaml
+template:
+  - sensor:
+      - name: "Share price"
+        unit_of_measurement: "USD"
+        state: "{{ states('sensor.my_source') | float(0) }}"
+```
+
+Here `float(0)` turns an unavailable source into `0`, which RSU Tracker treats
+as unusable: the value sensors become unavailable rather than showing 0.
+
+#### Repair issue "Currency of the share price is unknown"
+
+When no currency is forced and the unit of the price sensor is not a currency
+code (a symbol such as `$`, or no unit), RSU Tracker falls back to the Home
+Assistant currency, which may be wrong: a USD price would be shown as EUR if
+your Home Assistant currency is EUR. It then raises a warning in **Settings →
+Repairs** naming the sensor, its unit and the currency assumed. The issue is
+only checked while the price is usable (an unavailable sensor has no unit yet).
+
+It disappears by itself once the sensor unit is a currency code, or once you
+force the currency with **⋮ → Reconfigure → Currency**.
 
 ### Grants
 
@@ -84,8 +138,9 @@ The currency of the price (the "source" currency) is detected, in this order:
 3. the currency of Home Assistant (**Settings → System → General**);
 4. `USD`.
 
-Only ISO 4217 codes are used: a unit such as `$` is skipped. Without
-conversion, it is the unit of the value sensors.
+Only ISO 4217 codes are used: a unit such as `$` is skipped, and a repair
+issue is raised (see above). Without conversion, it is the unit of the value
+sensors.
 
 ### Currency conversion
 
@@ -104,6 +159,12 @@ price), open **⋮ → Reconfigure**, section **Currency conversion**:
 - **Invert the rate**: the rate must convert the price currency into the
   display currency (1 USD = 0.92 EUR → `0.92`). Enable this option if your
   sensor gives the opposite direction (1 EUR = 1.09 USD → `1.09`).
+
+Only the **state** of the rate sensor is used: a number > 0. Its unit is
+ignored, and RSU Tracker cannot check that the rate matches the price
+currency and the display currency: a USD price with a GBP → EUR rate gives
+wrong values. Check the pair of the sensor (for example `USDEUR=X` for a USD
+price shown in EUR) and the direction.
 
 The value sensors then show `RSUs × price × rate` in the display currency.
 Their attributes add the `source_currency`, the `exchange_rate` applied, the

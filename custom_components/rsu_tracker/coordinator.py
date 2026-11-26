@@ -24,7 +24,11 @@ from homeassistant.core import (
     State,
     callback,
 )
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import (
+    config_validation as cv,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_change,
@@ -180,6 +184,11 @@ def new_grant_subentry(grant: Grant) -> ConfigSubentry:
     )
 
 
+def currency_issue_id(entry_id: str) -> str:
+    """ID of the repair issue raised when the price currency is guessed."""
+    return f"price_currency_unknown_{entry_id}"
+
+
 def rate_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Storage of the last known exchange rate of an entry."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.rate")
@@ -226,6 +235,10 @@ class RsuTrackerCoordinator(DataUpdateCoordinator[RsuTrackerData]):
         state = self.hass.states.get(self.price_entity)
         price = parse_price(state.state if state is not None else None)
         source = self.resolve_currency(state)
+        if price is not None:
+            # Only judge the unit of a usable price state: an unavailable
+            # sensor has no unit yet.
+            self._update_currency_issue(state, source)
         currency, rate, rate_updated = self.resolve_rate(source)
         return RsuTrackerData(
             today=today,
@@ -298,6 +311,39 @@ class RsuTrackerCoordinator(DataUpdateCoordinator[RsuTrackerData]):
             if currency := valid_currency(candidate):
                 return currency
         return DEFAULT_CURRENCY
+
+    @callback
+    def _update_currency_issue(self, state: State | None, source: str) -> None:
+        """Raise a repair issue when the price currency is only guessed.
+
+        This happens when no currency is forced and the unit of the price
+        sensor is not an ISO 4217 code (for example "$", or no unit at all):
+        the currency then falls back to the Home Assistant currency, which
+        may be wrong. The issue is removed once the unit is a currency code
+        or a currency is forced with the reconfigure flow.
+        """
+        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
+        needed = valid_currency(self.settings.get(CONF_CURRENCY)) is None and (
+            valid_currency(unit) is None
+        )
+        issue_id = currency_issue_id(self.config_entry.entry_id)
+        if not needed:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="price_currency_unknown",
+            translation_placeholders={
+                "entry_title": self.config_entry.title,
+                "price_entity": self.price_entity,
+                "unit": str(unit) if unit else "—",
+                "currency": source,
+            },
+        )
 
     async def _async_update_data(self) -> RsuTrackerData:
         """Return freshly computed data."""

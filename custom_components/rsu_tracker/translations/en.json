@@ -240,5 +240,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "price_currency_unknown": {
+      "title": "Currency of the share price is unknown for {entry_title}",
+      "description": "The unit of the price sensor `{price_entity}` is `{unit}`, which is not an ISO 4217 currency code (such as USD). RSU Tracker assumes the price is in **{currency}**, the Home Assistant currency, which may be wrong.\n\nTo fix this, either set the unit of the price sensor to a currency code (with Yahoo Finance, do not use `show_currency_symbol_as_unit` or `no_unit`), or force the currency: **Settings → Devices & services → RSU Tracker → ⋮ → Reconfigure → Currency**."
+    }
   }
 }

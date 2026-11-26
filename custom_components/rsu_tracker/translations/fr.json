@@ -240,5 +240,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "price_currency_unknown": {
+      "title": "Devise du cours inconnue pour {entry_title}",
+      "description": "L'unité du capteur de cours `{price_entity}` est `{unit}`, qui n'est pas un code de devise ISO 4217 (comme USD). RSU Tracker considère que le cours est en **{currency}**, la devise de Home Assistant, ce qui peut être faux.\n\nPour corriger, donnez au capteur de cours une unité qui soit un code de devise (avec Yahoo Finance, n'utilisez pas `show_currency_symbol_as_unit` ni `no_unit`), ou forcez la devise : **Paramètres → Appareils et services → RSU Tracker → ⋮ → Reconfigurer → Devise**."
+    }
   }
 }

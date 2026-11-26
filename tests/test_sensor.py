@@ -7,7 +7,11 @@ from datetime import datetime
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -523,3 +527,90 @@ async def test_remove_entry_deletes_stored_rate(
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert key not in hass_storage
+
+
+# --------------------------------------------------------------------------
+# Repair issue: price currency guessed
+# --------------------------------------------------------------------------
+
+
+def _issue(issue_registry: ir.IssueRegistry, entry: MockConfigEntry):
+    return issue_registry.async_get_issue(
+        DOMAIN, f"price_currency_unknown_{entry.entry_id}"
+    )
+
+
+@pytest.mark.parametrize(
+    "attrs", [{"unit_of_measurement": "$"}, {}], ids=["symbol", "none"]
+)
+async def test_currency_issue_raised(
+    hass: HomeAssistant,
+    mock_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+    attrs,
+) -> None:
+    """A price unit that is not a currency code raises a repair issue."""
+    await hass.config.async_update(currency="EUR")
+    hass.states.async_set(PRICE_ENTITY, "80", attrs)
+    await _setup(hass, mock_entry)
+    issue = _issue(issue_registry, mock_entry)
+    assert issue is not None
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert issue.translation_key == "price_currency_unknown"
+    assert issue.translation_placeholders["currency"] == "EUR"
+    assert issue.translation_placeholders["unit"] == attrs.get(
+        "unit_of_measurement", "—"
+    )
+    assert issue.translation_placeholders["price_entity"] == PRICE_ENTITY
+
+
+async def test_currency_issue_not_raised_with_code(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, issue_registry
+) -> None:
+    """A currency code as unit raises no issue."""
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    await _setup(hass, mock_entry)
+    assert _issue(issue_registry, mock_entry) is None
+
+
+async def test_currency_issue_not_raised_while_unavailable(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, issue_registry
+) -> None:
+    """An unavailable price sensor (no unit yet) raises no issue."""
+    hass.states.async_set(PRICE_ENTITY, "unavailable")
+    await _setup(hass, mock_entry)
+    assert _issue(issue_registry, mock_entry) is None
+
+
+async def test_currency_issue_not_raised_when_forced(
+    hass: HomeAssistant, issue_registry
+) -> None:
+    """A forced currency makes the sensor unit irrelevant."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="RSU Tracker",
+        minor_version=5,
+        data={**ENTRY_DATA, "currency": "USD"},
+    )
+    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "$"})
+    await _setup(hass, entry)
+    assert _issue(issue_registry, entry) is None
+
+
+async def test_currency_issue_cleared(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, issue_registry
+) -> None:
+    """The issue disappears when the unit becomes a code, or on removal."""
+    hass.states.async_set(PRICE_ENTITY, "80", {"unit_of_measurement": "$"})
+    await _setup(hass, mock_entry)
+    assert _issue(issue_registry, mock_entry) is not None
+    hass.states.async_set(PRICE_ENTITY, "81", USD)
+    await hass.async_block_till_done()
+    assert _issue(issue_registry, mock_entry) is None
+
+    hass.states.async_set(PRICE_ENTITY, "82", {"unit_of_measurement": "$"})
+    await hass.async_block_till_done()
+    assert _issue(issue_registry, mock_entry) is not None
+    await hass.config_entries.async_remove(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert _issue(issue_registry, mock_entry) is None

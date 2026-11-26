@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -17,6 +17,7 @@ from .const import (
 from .coordinator import (
     RsuTrackerConfigEntry,
     RsuTrackerCoordinator,
+    currency_issue_id,
     grants_from_entry,
     load_grants,
     new_grant_subentry,
@@ -102,8 +103,9 @@ async def async_migrate_entry(
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: RsuTrackerConfigEntry) -> None:
-    """Delete the stored exchange rate when the entry is removed."""
+    """Delete the stored exchange rate and repair issue of a removed entry."""
     await rate_store(hass, entry.entry_id).async_remove()
+    ir.async_delete_issue(hass, DOMAIN, currency_issue_id(entry.entry_id))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: RsuTrackerConfigEntry) -> bool:
