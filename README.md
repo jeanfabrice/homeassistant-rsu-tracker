@@ -334,4 +334,6 @@ uv pip install -p .venv pytest-homeassistant-custom-component ruff
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
-Tests use fictional data only.
+Tests use fictional data only. `pyproject.toml` only holds the pytest and ruff settings.
+
+The integration version is the `version` field of `custom_components/rsu_tracker/manifest.json`. HACS offers GitHub releases: publish each release with a tag matching it (`v1.2.3` for `1.2.3`). Without any release, HACS installs the default branch and shows the commit hash.

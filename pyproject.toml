@@ -1,16 +1,5 @@
-[project]
-name = "homeassistant-rsu-tracker"
-version = "0.7.0"
-description = "Home Assistant custom integration tracking the value of RSUs"
-requires-python = ">=3.13"
-
-[dependency-groups]
-test = [
-  "pytest-homeassistant-custom-component",
-]
-dev = [
-  "ruff",
-]
+# Development tool settings only (pytest, ruff). This is not a Python package:
+# the integration version lives in custom_components/rsu_tracker/manifest.json.
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
