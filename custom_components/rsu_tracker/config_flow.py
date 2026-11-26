@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 import voluptuous as vol
 
@@ -26,7 +27,10 @@ from .const import (
     CONF_INTERVAL_MONTHS,
     CONF_PERIODS,
     CONF_PRICE_ENTITY,
+    CONF_RATE_ENTITY,
+    CONF_RATE_INVERT,
     CONF_SCHEDULE,
+    CONF_TARGET_CURRENCY,
     CONF_VESTING_DAY,
     DEFAULT_NAME,
     DEFAULTS,
@@ -41,6 +45,9 @@ from .coordinator import (
 )
 from .grants import GrantError, add_grant, parse_grant
 from .vesting import SCHEDULE_MODES, Grant
+
+SECTION_CONVERSION = "conversion"
+CONVERSION_KEYS = (CONF_TARGET_CURRENCY, CONF_RATE_ENTITY, CONF_RATE_INVERT)
 
 
 def _number(minimum: int, maximum: int) -> selector.NumberSelector:
@@ -87,13 +94,41 @@ def _normalize(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str,
     ):
         if key in data:
             data[key] = int(data[key])
-    if CONF_CURRENCY in data:
-        # Empty means "detect automatically" (see coordinator.resolve_currency).
-        raw = str(data[CONF_CURRENCY] or "").strip()
-        data[CONF_CURRENCY] = valid_currency(raw) if raw else None
-        if raw and data[CONF_CURRENCY] is None:
-            errors[CONF_CURRENCY] = "invalid_currency"
+    for key in (CONF_CURRENCY, CONF_TARGET_CURRENCY):
+        if key in data:
+            # Empty means "not set" (automatic currency, no conversion).
+            raw = str(data[key] or "").strip()
+            data[key] = valid_currency(raw) if raw else None
+            if raw and data[key] is None:
+                errors[key] = "invalid_currency"
     return data, errors
+
+
+def _normalize_conversion(
+    conversion: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Validate the conversion section; return the keys to store."""
+    data, errors = _normalize(conversion)
+    if errors or not data.get(CONF_TARGET_CURRENCY):
+        # No target currency: no conversion, nothing else is kept.
+        return {}, errors
+    if not data.get(CONF_RATE_ENTITY):
+        return {}, {CONF_RATE_ENTITY: "rate_entity_required"}
+    return {
+        CONF_TARGET_CURRENCY: data[CONF_TARGET_CURRENCY],
+        CONF_RATE_ENTITY: data[CONF_RATE_ENTITY],
+        CONF_RATE_INVERT: bool(data.get(CONF_RATE_INVERT, False)),
+    }, {}
+
+
+def _conversion_schema() -> dict[vol.Marker, Any]:
+    return {
+        vol.Optional(CONF_TARGET_CURRENCY): selector.TextSelector(),
+        vol.Optional(CONF_RATE_ENTITY): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="sensor")
+        ),
+        vol.Optional(CONF_RATE_INVERT, default=False): selector.BooleanSelector(),
+    }
 
 
 def _grant_schema() -> vol.Schema:
@@ -170,28 +205,40 @@ class RsuTrackerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the price sensor, forced currency and plan."""
+        """Change the price sensor, currency, conversion and plan."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = dict(user_input)
+            conversion = user_input.pop(SECTION_CONVERSION, {})
             data, errors = _normalize(user_input)
+            conversion_data, conversion_errors = _normalize_conversion(conversion)
+            errors.update(conversion_errors)
             if not errors:
-                if data.get(CONF_CURRENCY) is None:
-                    data.pop(CONF_CURRENCY, None)
+                data = {k: v for k, v in data.items() if v is not None}
                 # The update listener reloads the entry.
-                return self.async_update_and_abort(entry, data=data)
+                return self.async_update_and_abort(
+                    entry, data={**data, **conversion_data}
+                )
 
         schema = vol.Schema(
             {
                 **_price_schema(),
                 vol.Optional(CONF_CURRENCY): selector.TextSelector(),
+                vol.Required(SECTION_CONVERSION): section(
+                    vol.Schema(_conversion_schema()), {"collapsed": True}
+                ),
                 **_plan_schema(),
             }
         )
+        current = {**get_settings(entry), **(user_input or {})}
         suggested = {
             key: value
-            for key, value in {**get_settings(entry), **(user_input or {})}.items()
-            if value is not None
+            for key, value in current.items()
+            if value is not None and key not in CONVERSION_KEYS
+        }
+        suggested[SECTION_CONVERSION] = current.get(SECTION_CONVERSION) or {
+            key: current[key] for key in CONVERSION_KEYS if key in current
         }
         return self.async_show_form(
             step_id="reconfigure",

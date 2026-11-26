@@ -49,11 +49,28 @@
           "vesting_day": "Fixed calendar only. On shorter months, the last day of the month is used.",
           "first_month": "Fixed calendar only. With 3 months and March, vesting happens in March, June, September and December."
         },
-        "description": "Change the price sensor, the currency and the vesting plan. Grants are managed on the integration page."
+        "description": "Change the price sensor, the currency and the vesting plan. Grants are managed on the integration page.",
+        "sections": {
+          "conversion": {
+            "name": "Currency conversion",
+            "description": "Optional. Show the values in another currency, using a sensor that provides the exchange rate (for example Yahoo Finance USDEUR=X or Open Exchange Rates).",
+            "data": {
+              "target_currency": "Display currency",
+              "rate_entity": "Exchange rate sensor",
+              "rate_invert": "Invert the rate"
+            },
+            "data_description": {
+              "target_currency": "ISO 4217 code, for example EUR. Leave empty to show the values in the price currency.",
+              "rate_entity": "Sensor whose state is the rate from the price currency to the display currency (1 USD = 0.92 EUR → 0.92).",
+              "rate_invert": "Enable if the sensor gives the opposite direction (1 EUR = 1.09 USD → 1.09)."
+            }
+          }
+        }
       }
     },
     "error": {
-      "invalid_currency": "Invalid ISO 4217 currency code."
+      "invalid_currency": "Invalid ISO 4217 currency code.",
+      "rate_entity_required": "Choose the exchange rate sensor to convert the values."
     },
     "abort": {
       "reconfigure_successful": "Configuration updated."
@@ -114,6 +131,18 @@
           },
           "rsu": {
             "name": "RSUs"
+          },
+          "source_currency": {
+            "name": "Price currency"
+          },
+          "exchange_rate": {
+            "name": "Exchange rate"
+          },
+          "exchange_rate_entity": {
+            "name": "Exchange rate sensor"
+          },
+          "exchange_rate_updated": {
+            "name": "Exchange rate updated"
           }
         }
       },
@@ -131,6 +160,18 @@
           },
           "next_vesting_date": {
             "name": "Next vesting date"
+          },
+          "source_currency": {
+            "name": "Price currency"
+          },
+          "exchange_rate": {
+            "name": "Exchange rate"
+          },
+          "exchange_rate_entity": {
+            "name": "Exchange rate sensor"
+          },
+          "exchange_rate_updated": {
+            "name": "Exchange rate updated"
           }
         }
       },

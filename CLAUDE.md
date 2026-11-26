@@ -76,7 +76,13 @@ value = number_of_RSUs * price
 - The price is read from **an existing sensor** chosen by the user during setup (an entity in the `sensor` domain, for example `sensor.yahoofinance_msft`).
 - If the price is `unknown`, `unavailable`, non-numeric or ≤ 0, the value sensors become `unavailable`. Never display 0.
 - Value rounding: the state is the **exact** value (no rounding, no integration setting). The value sensors set `suggested_display_precision: 0` so Home Assistant **displays** them rounded to the unit by default; users change the precision in the entity settings. Do not add a decimals option to the setup or reconfigure flows.
-- Currency: **not asked at setup**, it is detected. In order: a currency forced with the reconfigure flow (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). The currency is only the unit of the value sensors; it never changes the calculation.
+- Currency: **not asked at setup**, it is detected. In order: a currency forced with the reconfigure flow (optional field, empty = automatic), the `unit_of_measurement` of the price sensor (state attribute, then its entity registry entry), the currency of the Home Assistant configuration, then `USD`. Only valid ISO 4217 codes are used (a unit such as `$` is skipped). This is the **source** currency (the price currency); without conversion it is the unit of the value sensors.
+- Currency conversion (optional, reconfigure flow, collapsible section `conversion`): a **display currency** (`target_currency`, ISO 4217; empty = no conversion), an **exchange rate sensor** (`rate_entity`, `sensor` domain, required when a display currency is set) and **invert the rate** (`rate_invert`, default false).
+  - The rate comes **only from an existing Home Assistant sensor** (Yahoo Finance `USDEUR=X`, Open Exchange Rates, etc.): no network call in this integration, `iot_class` stays `calculated`.
+  - `rate` converts source → display currency (`value = RSUs × price × rate`); with `rate_invert`, `rate = 1 / sensor state`. Rate states are parsed like prices (unknown, unavailable, non-numeric, ≤ 0 are rejected).
+  - When the rate sensor is unusable, the **last known rate** is used, kept across restarts in `helpers.storage` (`rsu_tracker.<entry_id>.rate`), only if it was read for the same source currency, display currency, sensor and direction. With no rate ever read, the value sensors are unavailable. The store is deleted with the entry.
+  - Display currency equal to the source currency: no conversion, no rate needed.
+  - The value sensors switch their unit to the display currency; their attributes add `source_currency`, `exchange_rate`, `exchange_rate_entity`, `exchange_rate_updated`; `price` stays in the source currency. RSU counts are never converted.
 
 ## Integration requirements
 
@@ -100,7 +106,7 @@ Subentry data is `{date, total}`, unique ID `YYYY-MM-DD|total`. Any subentry cha
 
 ### Settings (reconfigure flow)
 
-Settings are changed with the config flow's `reconfigure` step (price sensor, optional forced currency, plan parameters), which updates the entry data. There is no options flow. Settings formerly stored in the options (`settings` key, entry minor version < 5) are migrated into the data.
+Settings are changed with the config flow's `reconfigure` step (price sensor, optional forced currency, optional currency conversion, plan parameters), which updates the entry data. There is no options flow. Settings formerly stored in the options (`settings` key, entry minor version < 5) are migrated into the data.
 
 Validate input: strictly positive integer total, valid date, no exact duplicate (same date and same total).
 
@@ -124,7 +130,7 @@ Icons are MDI icons declared in `icons.json` (entity translation keys and servic
 
 No network polling. Recompute:
 
-- on every state change of the price sensor (`async_track_state_change_event`);
+- on every state change of the price sensor and of the exchange rate sensor (`async_track_state_change_event`);
 - every day shortly after midnight, Home Assistant local time (`async_track_time_change`), so elapsed quarters advance;
 - whenever a grant subentry is added, edited or removed, or the entry is reconfigured;
 - at startup.
@@ -214,6 +220,7 @@ The user will check **locally and without committing anything** that their real 
 - `ceil` rounding is an assumption: a difference of ±1 RSU per grant is possible depending on the plan.
 - The broker's actual vesting day can differ by a day or two from the theoretical date.
 - The price comes from the chosen sensor (outside trading hours: the last known price).
+- Converted values use the rate of the chosen sensor (often a daily reference rate), not the rate the broker applies at payout.
 
 ## Working method
 

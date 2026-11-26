@@ -16,6 +16,7 @@ from custom_components.rsu_tracker.vesting import (
     elapsed_periods,
     grant_status,
     parse_price,
+    parse_rate,
     summarize,
     to_number,
     unvested_units,
@@ -367,3 +368,17 @@ def test_plan_validation():
     with pytest.raises(ValueError):
         Plan(first_month=13)
     assert Plan().schedule == SCHEDULE_CALENDAR
+
+
+def test_parse_rate():
+    assert parse_rate("0.92") == Decimal("0.92")
+    assert parse_rate("1.25", invert=True) == Decimal("0.8")
+    for raw in ("unknown", "unavailable", "0", "-1", "abc", None):
+        assert parse_rate(raw) is None
+        assert parse_rate(raw, invert=True) is None
+
+
+def test_value_with_rate():
+    # 929 RSUs at 80.00 USD, 0.9 EUR per USD.
+    assert compute_value(929, Decimal("80.00"), rate=Decimal("0.9")) == Decimal("66888")
+    assert compute_value(108, Decimal("80"), rate=Decimal("0.8")) == Decimal("6912")

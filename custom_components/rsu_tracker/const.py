@@ -25,6 +25,16 @@ CONF_SCHEDULE: Final = "schedule"
 CONF_VESTING_DAY: Final = "vesting_day"
 CONF_FIRST_MONTH: Final = "first_month"
 
+# Optional currency conversion (reconfigure flow). When CONF_TARGET_CURRENCY
+# is set and differs from the price currency, values are multiplied by the
+# state of CONF_RATE_ENTITY (inverted when CONF_RATE_INVERT is true).
+CONF_TARGET_CURRENCY: Final = "target_currency"
+CONF_RATE_ENTITY: Final = "rate_entity"
+CONF_RATE_INVERT: Final = "rate_invert"
+
+# Last known exchange rate, kept across restarts (helpers.storage).
+STORAGE_VERSION: Final = 1
+
 # Removed settings, only used by migrations.
 LEGACY_CONF_PRECISION: Final = "precision"
 

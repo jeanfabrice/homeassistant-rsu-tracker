@@ -344,3 +344,182 @@ async def test_migrate_settings_to_data(hass: HomeAssistant) -> None:
     assert entry.options == {}
     assert entry.data["periods"] == 12
     assert "currency" not in entry.data
+
+
+# --------------------------------------------------------------------------
+# Currency conversion
+# --------------------------------------------------------------------------
+
+RATE_ENTITY = "sensor.usd_eur"
+
+
+def _converting_entry(invert: bool = False, target: str = "EUR") -> MockConfigEntry:
+    from .conftest import FICTIONAL_GRANTS, grant_subentry
+
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="RSU Tracker",
+        minor_version=5,
+        data={
+            **ENTRY_DATA,
+            "target_currency": target,
+            "rate_entity": RATE_ENTITY,
+            "rate_invert": invert,
+        },
+        subentries_data=[grant_subentry(g) for g in FICTIONAL_GRANTS],
+    )
+
+
+@pytest.fixture
+def frozen_reference(freezer: FrozenDateTimeFactory) -> FrozenDateTimeFactory:
+    """Freeze time on the reference date."""
+    freezer.move_to(_local(2026, 11, 24, 12, 0, 0))
+    return freezer
+
+
+@pytest.mark.parametrize(
+    ("rate", "invert", "unvested", "next_value", "applied"),
+    [
+        ("0.9", False, "66888", "7776", 0.9),
+        ("1.25", True, "59456", "6912", 0.8),
+    ],
+    ids=["direct", "inverted"],
+)
+async def test_conversion(
+    hass: HomeAssistant,
+    frozen_reference,
+    rate,
+    invert,
+    unvested,
+    next_value,
+    applied,
+) -> None:
+    """Values are converted with the rate sensor, price stays in USD."""
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    hass.states.async_set(RATE_ENTITY, rate)
+    await _setup(hass, _converting_entry(invert))
+    state = hass.states.get(UNVESTED_VALUE)
+    assert state.state == unvested
+    assert state.attributes["unit_of_measurement"] == "EUR"
+    assert state.attributes["price"] == 80
+    assert state.attributes["source_currency"] == "USD"
+    assert state.attributes["exchange_rate"] == applied
+    assert state.attributes["exchange_rate_entity"] == RATE_ENTITY
+    assert state.attributes["exchange_rate_updated"] is not None
+    assert hass.states.get(NEXT_VALUE).state == next_value
+    # Counts are not affected.
+    assert hass.states.get(UNVESTED_UNITS).state == "929"
+
+
+async def test_conversion_follows_rate_changes(
+    hass: HomeAssistant, frozen_reference
+) -> None:
+    """A new rate is applied immediately."""
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    hass.states.async_set(RATE_ENTITY, "0.9")
+    await _setup(hass, _converting_entry())
+    hass.states.async_set(RATE_ENTITY, "0.5")
+    await hass.async_block_till_done()
+    assert hass.states.get(UNVESTED_VALUE).state == "37160"
+
+
+async def test_conversion_keeps_last_rate(
+    hass: HomeAssistant, frozen_reference
+) -> None:
+    """An unavailable rate sensor keeps the last known rate."""
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    hass.states.async_set(RATE_ENTITY, "0.9")
+    await _setup(hass, _converting_entry())
+    hass.states.async_set(RATE_ENTITY, "unavailable")
+    await hass.async_block_till_done()
+    state = hass.states.get(UNVESTED_VALUE)
+    assert state.state == "66888"
+    assert state.attributes["exchange_rate"] == 0.9
+
+
+async def test_conversion_last_rate_survives_restart(
+    hass: HomeAssistant, hass_storage, frozen_reference
+) -> None:
+    """The last known rate is restored from storage after a restart."""
+    entry = _converting_entry()
+    hass_storage[f"rsu_tracker.{entry.entry_id}.rate"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": f"rsu_tracker.{entry.entry_id}.rate",
+        "data": {
+            "source": "USD",
+            "target": "EUR",
+            "entity": RATE_ENTITY,
+            "invert": False,
+            "rate": "0.9",
+            "updated": "2026-11-23T17:00:00+00:00",
+        },
+    }
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    hass.states.async_set(RATE_ENTITY, "unavailable")
+    await _setup(hass, entry)
+    state = hass.states.get(UNVESTED_VALUE)
+    assert state.state == "66888"
+    assert state.attributes["exchange_rate_updated"] == "2026-11-23T17:00:00+00:00"
+
+
+async def test_conversion_ignores_rate_of_other_settings(
+    hass: HomeAssistant, hass_storage, frozen_reference
+) -> None:
+    """A stored rate for another direction or currency is not reused."""
+    entry = _converting_entry(invert=True)
+    hass_storage[f"rsu_tracker.{entry.entry_id}.rate"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": f"rsu_tracker.{entry.entry_id}.rate",
+        "data": {
+            "source": "USD",
+            "target": "EUR",
+            "entity": RATE_ENTITY,
+            "invert": False,
+            "rate": "0.9",
+            "updated": None,
+        },
+    }
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    await _setup(hass, entry)
+    assert hass.states.get(UNVESTED_VALUE).state == STATE_UNAVAILABLE
+
+
+async def test_conversion_without_any_rate(
+    hass: HomeAssistant, frozen_reference
+) -> None:
+    """Without any rate ever read, converted values are unavailable."""
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    hass.states.async_set(RATE_ENTITY, "unknown")
+    await _setup(hass, _converting_entry())
+    assert hass.states.get(UNVESTED_VALUE).state == STATE_UNAVAILABLE
+    assert hass.states.get(NEXT_VALUE).state == STATE_UNAVAILABLE
+    assert hass.states.get(UNVESTED_UNITS).state == "929"
+
+
+async def test_conversion_to_same_currency(
+    hass: HomeAssistant, frozen_reference
+) -> None:
+    """Converting to the price currency needs no rate."""
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    await _setup(hass, _converting_entry(target="USD"))
+    state = hass.states.get(UNVESTED_VALUE)
+    assert state.state == "74320"
+    assert state.attributes["unit_of_measurement"] == "USD"
+    assert "exchange_rate" not in state.attributes
+
+
+async def test_remove_entry_deletes_stored_rate(
+    hass: HomeAssistant, hass_storage, frozen_reference
+) -> None:
+    """Removing the entry deletes its stored exchange rate."""
+    entry = _converting_entry()
+    key = f"rsu_tracker.{entry.entry_id}.rate"
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {}}
+    hass.states.async_set(PRICE_ENTITY, "80", USD)
+    hass.states.async_set(RATE_ENTITY, "0.9")
+    await _setup(hass, entry)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage

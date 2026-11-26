@@ -20,6 +20,7 @@ from .coordinator import (
     grants_from_entry,
     load_grants,
     new_grant_subentry,
+    rate_store,
 )
 from .services import async_setup_services
 
@@ -37,6 +38,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: RsuTrackerConfigEntry) -> bool:
     """Set up RSU Tracker from a config entry."""
     coordinator = RsuTrackerCoordinator(hass, entry)
+    await coordinator.async_load_last_rate()
     await coordinator.async_config_entry_first_refresh()
     coordinator.async_start_tracking()
     entry.runtime_data = coordinator
@@ -97,6 +99,11 @@ async def async_migrate_entry(
             entry, data=data, options=options, minor_version=5
         )
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: RsuTrackerConfigEntry) -> None:
+    """Delete the stored exchange rate when the entry is removed."""
+    await rate_store(hass, entry.entry_id).async_remove()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: RsuTrackerConfigEntry) -> bool:

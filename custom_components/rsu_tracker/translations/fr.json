@@ -49,11 +49,28 @@
           "vesting_day": "Calendrier fixe uniquement. Les mois plus courts utilisent leur dernier jour.",
           "first_month": "Calendrier fixe uniquement. Avec 3 mois et mars, l'acquisition a lieu en mars, juin, septembre et décembre."
         },
-        "description": "Modifiez le capteur de cours, la devise et le plan d'acquisition. Les attributions se gèrent sur la page de l'intégration."
+        "description": "Modifiez le capteur de cours, la devise et le plan d'acquisition. Les attributions se gèrent sur la page de l'intégration.",
+        "sections": {
+          "conversion": {
+            "name": "Conversion de devise",
+            "description": "Facultatif. Affiche les valeurs dans une autre devise, à partir d'un capteur qui fournit le taux de change (par exemple Yahoo Finance USDEUR=X ou Open Exchange Rates).",
+            "data": {
+              "target_currency": "Devise d'affichage",
+              "rate_entity": "Capteur de taux de change",
+              "rate_invert": "Inverser le taux"
+            },
+            "data_description": {
+              "target_currency": "Code ISO 4217, par exemple EUR. Laissez vide pour afficher les valeurs dans la devise du cours.",
+              "rate_entity": "Capteur dont l'état est le taux de la devise du cours vers la devise d'affichage (1 USD = 0,92 EUR → 0,92).",
+              "rate_invert": "Activez si le capteur donne le sens inverse (1 EUR = 1,09 USD → 1,09)."
+            }
+          }
+        }
       }
     },
     "error": {
-      "invalid_currency": "Code de devise ISO 4217 invalide."
+      "invalid_currency": "Code de devise ISO 4217 invalide.",
+      "rate_entity_required": "Choisissez le capteur de taux de change pour convertir les valeurs."
     },
     "abort": {
       "reconfigure_successful": "Configuration mise à jour."
@@ -114,6 +131,18 @@
           },
           "rsu": {
             "name": "RSU"
+          },
+          "source_currency": {
+            "name": "Devise du cours"
+          },
+          "exchange_rate": {
+            "name": "Taux de change"
+          },
+          "exchange_rate_entity": {
+            "name": "Capteur de taux de change"
+          },
+          "exchange_rate_updated": {
+            "name": "Mise à jour du taux"
           }
         }
       },
@@ -131,6 +160,18 @@
           },
           "next_vesting_date": {
             "name": "Date de la prochaine acquisition"
+          },
+          "source_currency": {
+            "name": "Devise du cours"
+          },
+          "exchange_rate": {
+            "name": "Taux de change"
+          },
+          "exchange_rate_entity": {
+            "name": "Capteur de taux de change"
+          },
+          "exchange_rate_updated": {
+            "name": "Mise à jour du taux"
           }
         }
       },

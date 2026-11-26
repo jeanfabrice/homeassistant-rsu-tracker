@@ -222,13 +222,34 @@ def parse_price(raw: object) -> Decimal | None:
     return price
 
 
-def compute_value(units: int, price: Decimal, precision: int | None = None) -> Decimal:
-    """Return ``units * price``.
+def parse_rate(raw: object, invert: bool = False) -> Decimal | None:
+    """Parse an exchange rate state, inverted if asked.
 
-    The value is exact by default; the sensors publish it unrounded and only
-    suggest a display precision. With ``precision``, it is rounded half up.
+    The rate converts the source currency into the target currency
+    (``value_target = value_source * rate``). A sensor giving the opposite
+    direction (target -> source) is used with ``invert=True``. Unusable
+    states return ``None``, like for prices.
     """
-    value = Decimal(units) * price
+    rate = parse_price(raw)
+    if rate is None:
+        return None
+    return Decimal(1) / rate if invert else rate
+
+
+def compute_value(
+    units: int,
+    price: Decimal,
+    precision: int | None = None,
+    rate: Decimal = Decimal(1),
+) -> Decimal:
+    """Return ``units * price * rate``.
+
+    ``rate`` converts the price currency into the displayed currency (1 when
+    there is no conversion). The value is exact by default; the sensors
+    publish it unrounded and only suggest a display precision. With
+    ``precision``, it is rounded half up.
+    """
+    value = Decimal(units) * price * rate
     if precision is None:
         return value
     return value.quantize(Decimal(1).scaleb(-precision), rounding=ROUND_HALF_UP)

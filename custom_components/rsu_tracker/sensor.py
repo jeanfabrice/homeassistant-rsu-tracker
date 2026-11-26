@@ -28,6 +28,10 @@ ATTR_PRICE = "price"
 ATTR_PRICE_ENTITY = "price_entity"
 ATTR_RSU = "rsu"
 ATTR_NEXT_DATE = "next_vesting_date"
+ATTR_SOURCE_CURRENCY = "source_currency"
+ATTR_EXCHANGE_RATE = "exchange_rate"
+ATTR_EXCHANGE_RATE_ENTITY = "exchange_rate_entity"
+ATTR_EXCHANGE_RATE_UPDATED = "exchange_rate_updated"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -125,18 +129,19 @@ class RsuSensor(CoordinatorEntity[RsuTrackerCoordinator], SensorEntity):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
-        """Value sensors use the detected (or forced) currency."""
+        """Value sensors use the displayed currency (converted or not)."""
         if self.entity_description.is_value:
             return self.coordinator.data.currency
         return self.entity_description.native_unit_of_measurement
 
     @property
     def available(self) -> bool:
-        """Value sensors are unavailable without a usable price."""
+        """Value sensors are unavailable without a usable price or rate."""
         if not super().available:
             return False
         if self.entity_description.is_value:
-            return self.coordinator.data.price is not None
+            data = self.coordinator.data
+            return data.price is not None and data.rate is not None
         return True
 
     @property
@@ -149,9 +154,9 @@ class RsuSensor(CoordinatorEntity[RsuTrackerCoordinator], SensorEntity):
         units = desc.units_fn(data)
         if not desc.is_value:
             return units
-        if units is None or data.price is None:
+        if units is None or data.price is None or data.rate is None:
             return None
-        return to_number(compute_value(units, data.price))
+        return to_number(compute_value(units, data.price, rate=data.rate))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
@@ -167,4 +172,14 @@ class RsuSensor(CoordinatorEntity[RsuTrackerCoordinator], SensorEntity):
         if self.entity_description.key == "next_vesting_value":
             next_date = data.summary.next_date
             attrs[ATTR_NEXT_DATE] = next_date.isoformat() if next_date else None
+        if data.converting:
+            # The price stays in the source currency; the state is converted.
+            attrs[ATTR_SOURCE_CURRENCY] = data.source_currency
+            attrs[ATTR_EXCHANGE_RATE] = (
+                float(data.rate) if data.rate is not None else None
+            )
+            attrs[ATTR_EXCHANGE_RATE_ENTITY] = self.coordinator.rate_entity
+            attrs[ATTR_EXCHANGE_RATE_UPDATED] = (
+                data.rate_updated.isoformat() if data.rate_updated else None
+            )
         return attrs

@@ -75,8 +75,7 @@ currency and the plan parameters. Grants are kept.
 
 ### Currency
 
-The currency is the unit of the value sensors; it does not change the
-calculation. It is detected, in this order:
+The currency of the price (the "source" currency) is detected, in this order:
 
 1. the currency forced with **Reconfigure** (optional; leave it empty
    for automatic detection);
@@ -85,7 +84,41 @@ calculation. It is detected, in this order:
 3. the currency of Home Assistant (**Settings → System → General**);
 4. `USD`.
 
-Only ISO 4217 codes are used: a unit such as `$` is skipped.
+Only ISO 4217 codes are used: a unit such as `$` is skipped. Without
+conversion, it is the unit of the value sensors.
+
+### Currency conversion
+
+To show the values in another currency (for example EUR for a USD share
+price), open **⋮ → Reconfigure**, section **Currency conversion**:
+
+- **Display currency**: ISO 4217 code, for example `EUR`. Leave it empty for
+  no conversion.
+- **Exchange rate sensor**: an existing sensor whose state is the exchange
+  rate, provided by another integration, for example:
+  - [Yahoo Finance](https://github.com/iprak/yahoofinance) (HACS) with the
+    symbol `USDEUR=X`;
+  - [Open Exchange Rates](https://www.home-assistant.io/integrations/openexchangerates)
+    (free API key, USD base);
+  - Currencylayer, Fixer, ExchangeRate-API…
+- **Invert the rate**: the rate must convert the price currency into the
+  display currency (1 USD = 0.92 EUR → `0.92`). Enable this option if your
+  sensor gives the opposite direction (1 EUR = 1.09 USD → `1.09`).
+
+The value sensors then show `RSUs × price × rate` in the display currency.
+Their attributes add the `source_currency`, the `exchange_rate` applied, the
+`exchange_rate_entity` and `exchange_rate_updated`; `price` stays in the
+source currency. The RSU counts are not affected.
+
+RSU Tracker makes no network call: it only reads the rate sensor, and
+recomputes whenever it changes. When the rate sensor is unavailable, the
+**last known rate** is used, also after a restart (it is stored with the
+instance). The values are unavailable only if no rate has ever been read.
+If the display currency equals the price currency, no rate is needed.
+
+Turning the conversion on or off changes the unit of the value sensors:
+Home Assistant then asks once how to handle the long-term statistics recorded
+in the previous unit.
 
 ### Entities
 
@@ -187,6 +220,8 @@ unvested count drops to **821**.
   theoretical date.
 - The price comes from the chosen sensor; outside trading hours it is the last
   known price.
+- Converted values use the rate of the chosen sensor (often a daily reference
+  rate), not the rate your broker applies when it pays out.
 
 ## Checking your own grants locally
 

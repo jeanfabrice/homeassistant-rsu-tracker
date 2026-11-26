@@ -21,6 +21,7 @@ SETTINGS_INPUT = {
     "schedule": "calendar",
     "vesting_day": 8,
     "first_month": 3,
+    "conversion": {},
 }
 
 
@@ -299,3 +300,72 @@ async def test_reconfigure_currency_auto(
     assert "currency" not in mock_entry.data
     state = hass.states.get("sensor.rsu_tracker_unvested_value")
     assert state.attributes["unit_of_measurement"] == "CHF"
+
+
+async def test_reconfigure_conversion(
+    hass: HomeAssistant, mock_entry: MockConfigEntry
+) -> None:
+    """The conversion section stores the target currency and rate sensor."""
+    await _setup(hass, mock_entry)
+    hass.states.async_set("sensor.usd_eur", "0.9")
+    result = await _reconfigure(
+        hass,
+        mock_entry,
+        {
+            **SETTINGS_INPUT,
+            "conversion": {
+                "target_currency": "eur",
+                "rate_entity": "sensor.usd_eur",
+                "rate_invert": False,
+            },
+        },
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    assert mock_entry.data["target_currency"] == "EUR"
+    assert mock_entry.data["rate_entity"] == "sensor.usd_eur"
+    assert mock_entry.data["rate_invert"] is False
+
+    # The form shows the stored conversion when reopened.
+    result = await mock_entry.start_reconfigure_flow(hass)
+    schema = result["data_schema"].schema
+    conversion = schema[next(k for k in schema if k == "conversion")]
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in conversion.schema.schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested["target_currency"] == "EUR"
+    assert suggested["rate_entity"] == "sensor.usd_eur"
+
+    # Clearing the display currency removes the whole conversion.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {**SETTINGS_INPUT, "conversion": {"rate_entity": "sensor.usd_eur"}},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    for key in ("target_currency", "rate_entity", "rate_invert"):
+        assert key not in mock_entry.data
+
+
+@pytest.mark.parametrize(
+    ("conversion", "errors"),
+    [
+        ({"target_currency": "EUR"}, {"rate_entity": "rate_entity_required"}),
+        (
+            {"target_currency": "euro", "rate_entity": "sensor.usd_eur"},
+            {"target_currency": "invalid_currency"},
+        ),
+    ],
+)
+async def test_reconfigure_conversion_errors(
+    hass: HomeAssistant, mock_entry: MockConfigEntry, conversion, errors
+) -> None:
+    """A target currency needs a valid code and a rate sensor."""
+    await _setup(hass, mock_entry)
+    result = await _reconfigure(
+        hass, mock_entry, {**SETTINGS_INPUT, "conversion": conversion}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == errors
