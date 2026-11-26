@@ -65,23 +65,43 @@ RSU Tracker reads two things from the price sensor:
 You can check both in **Developer tools → States**: pick the sensor, and look
 at its state and at `unit_of_measurement` in the attributes.
 
-**Yahoo Finance** ([iprak/yahoofinance](https://github.com/iprak/yahoofinance))
-works out of the box: the state is the market price and the unit is the
-currency code of the symbol (`USD` for a US share). Three of its options
-change the unit:
+#### Recommended: Yahoo Finance
+
+**[Yahoo Finance](https://github.com/iprak/yahoofinance)** (HACS) is the
+integration of choice for the price sensor
+([README](https://github.com/iprak/yahoofinance#readme)):
+
+- it works out of the box: the state is the market price and the unit is the
+  currency code of the symbol (`USD` for a US share);
+- it **converts the price at the source** with `target_currency` on a symbol,
+  so you do not need the RSU Tracker
+  [currency conversion](#currency-conversion):
+
+  ```yaml
+  yahoofinance:
+    symbols:
+      - symbol: MSFT
+        target_currency: EUR
+  ```
+
+  The price is then multiplied by the rate of the pair `USDEUR=X`, which
+  Yahoo Finance fetches itself, and the unit becomes `EUR`. RSU Tracker sees a
+  EUR price and shows EUR values, with no further setting. While Yahoo Finance
+  waits for that rate, its sensor is unavailable, so the RSU Tracker values are
+  unavailable too, never wrong.
+
+Two of its options change the unit in a way RSU Tracker cannot use:
 
 - `show_currency_symbol_as_unit: true` sets the unit to a symbol such as `$`,
   which is not a currency code;
-- `no_unit` removes the unit;
-- `target_currency` on a symbol converts the price itself (for example to
-  `EUR`): the unit is then `EUR` and the RSU Tracker
-  [currency conversion](#currency-conversion) is not needed. If Yahoo Finance
-  cannot find the rate, it keeps the original currency and unit.
+- `no_unit` removes the unit.
 
-With the first two, force the currency with **Reconfigure** (see below).
+With either, force the currency with **Reconfigure** (see below), or a repair
+issue reminds you to.
 
-**Template sensor**: if you build the price yourself, give it the currency code
-as unit:
+#### Template sensor
+
+If you build the price yourself, give it the currency code as unit:
 
 ```yaml
 template:
@@ -143,6 +163,19 @@ issue is raised (see above). Without conversion, it is the unit of the value
 sensors.
 
 ### Currency conversion
+
+**Prefer converting at the source.** With Yahoo Finance, set
+`target_currency` on the symbol (see
+[Recommended: Yahoo Finance](#recommended-yahoo-finance)): the price sensor is
+then already in your currency and nothing needs to be set here. Other stock
+integrations offer the same, such as
+[Avanza Stock](https://github.com/custom-components/sensor.avanza_stock)
+(`conversion_currency`).
+
+Use the RSU Tracker conversion as a **fallback**, when your price source cannot
+convert (a template sensor, an integration without this option), or if you
+want to keep the price in its original currency in the attributes and the last
+known rate during an outage of the rate source.
 
 To show the values in another currency (for example EUR for a USD share
 price), open **⋮ → Reconfigure**, section **Currency conversion**:
